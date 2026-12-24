@@ -111,6 +111,12 @@ try {
   server = await start(first);
   const home = await fetch(`${server.base}/`, { headers: { host: 'runbook.example' } });
   check(home.status === 200, 'start page answers under an allowed host name', `status ${home.status}`);
+  const icon = await fetch(`${server.base}/favicon.ico`, { headers: { host: 'runbook.example' } });
+  check(
+    icon.status === 200 && /image\//.test(icon.headers.get('content-type') ?? ''),
+    'browser tab icon is served (/favicon.ico)',
+    `status ${icon.status} ${icon.headers.get('content-type')}`,
+  );
   const health = spawnSync(process.execPath, ['healthcheck.mjs'], { cwd: first, env: { PATH: process.env.PATH, PORT: String(server.port) } });
   check(health.status === 0, 'health check reports a running server', String(health.stderr));
 

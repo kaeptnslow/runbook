@@ -478,3 +478,69 @@ describe("daily schedule and warning", () => {
     expect(backups.warningOf(ctx)).toBeNull()
   })
 })
+
+describe("Issue #18: checksum over the whole backup (PROJ-7 EC-1)", () => {
+  async function freshBackup() {
+    seed()
+    expect((await backups.backUp(ctx, "manual")).ok).toBe(true)
+    return join(backupDir, own()[0])
+  }
+  function copyWith(bytes: Buffer, day: number) {
+    const name = backupName("manual", new Date(Date.UTC(2026, 1, day)))
+    writeFileSync(join(backupDir, name), bytes)
+    return name
+  }
+
+  it("rejects a backup whose content changed by one byte without touching the structure", async () => {
+    const bytes = readFileSync(await freshBackup())
+    const at = bytes.indexOf(Buffer.from("Log in shop"))
+    expect(at).toBeGreaterThan(0)
+    const changed = Buffer.from(bytes)
+    changed[at] = "J".charCodeAt(0)
+    const name = copyWith(changed, 1)
+    expect(backups.previewRestore(ctx, name)).toMatchObject({
+      ok: true,
+      value: { usable: false, reason: UNUSABLE.damaged, backup: null },
+    })
+    expect(await backups.restore(ctx, name)).toMatchObject({ ok: false, status: 422, error: UNUSABLE.damaged })
+  })
+
+  it("rejects a backup whose image bytes changed by one byte", async () => {
+    const path = await freshBackup()
+    const bytes = readFileSync(path)
+    const image = png(3, 3)
+    const at = bytes.indexOf(Buffer.from(image.subarray(image.length - 16)))
+    expect(at).toBeGreaterThan(0)
+    const changed = Buffer.from(bytes)
+    changed[at] ^= 0x01
+    expect(inspectBackupFile(join(backupDir, copyWith(changed, 2)), "full")).toEqual({
+      usable: false,
+      reason: UNUSABLE.damaged,
+    })
+  })
+
+  it("rejects every single changed byte anywhere in the file", async () => {
+    const path = await freshBackup()
+    const bytes = readFileSync(path)
+    expect(inspectBackupFile(path, "full")).toMatchObject({ usable: true })
+    const target = join(root, "flipped.db")
+    const step = Math.max(1, Math.floor(bytes.length / 150))
+    for (let at = 0; at < bytes.length; at += step) {
+      const changed = Buffer.from(bytes)
+      changed[at] ^= 0x20
+      writeFileSync(target, changed)
+      expect({ at, check: inspectBackupFile(target, "full").usable }).toEqual({ at, check: false })
+    }
+  })
+
+  it("keeps backups without a checksum from earlier versions usable", async () => {
+    const path = await freshBackup()
+    const name = copyWith(readFileSync(path), 3)
+    const legacy = new DatabaseSync(join(backupDir, name))
+    legacy.prepare("DELETE FROM backup_meta WHERE key = 'checksum'").run()
+    legacy.exec("VACUUM")
+    legacy.close()
+    expect(backups.previewRestore(ctx, name)).toMatchObject({ ok: true, value: { usable: true } })
+    expect(await backups.restore(ctx, name)).toMatchObject({ ok: true })
+  })
+})

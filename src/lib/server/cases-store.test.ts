@@ -177,3 +177,25 @@ describe("QA follow-ups", () => {
     expect(cases.createCase(db, m2, input({ requestId: "same-request" }))).toMatchObject({ code: "completed" })
   })
 })
+
+describe("Issue #18: message when one of several cases to move is gone", () => {
+  it("says that one of the selected cases no longer exists and nothing was moved", () => {
+    const a = ok(cases.createCase(db, m1, input()))
+    const b = ok(cases.createCase(db, m1, input()))
+    expect(cases.moveCases(db, m1, [a.id, b.id, 999], m2)).toMatchObject({
+      ok: false,
+      status: 404,
+      error: "One of the selected cases no longer exists. Nothing was moved.",
+    })
+    expect(cases.listCases(db, m1)).toHaveLength(2)
+    expect(cases.listCases(db, m2)).toHaveLength(0)
+  })
+
+  it("keeps the PROJ-3 EC-2 text for a single case", () => {
+    expect(cases.moveCases(db, m1, [999], m2)).toMatchObject({
+      ok: false,
+      status: 404,
+      error: "This case no longer exists",
+    })
+  })
+})
