@@ -30,8 +30,10 @@ export function contentOfMilestones(
   const result = new Map(milestoneIds.map((id) => [id, { ...EMPTY_CONTENT }]))
   if (milestoneIds.length === 0) return result
   const rows = db
-    .prepare("SELECT milestone_id AS id, COUNT(*) AS n FROM test_cases GROUP BY milestone_id")
-    .all() as { id: number; n: number }[]
+    .prepare(
+      "SELECT milestone_id AS id, COUNT(*) AS n FROM test_cases WHERE milestone_id IN (SELECT value FROM json_each(?)) GROUP BY milestone_id",
+    )
+    .all(JSON.stringify(milestoneIds)) as { id: number; n: number }[]
   for (const { id, n } of rows) {
     const content = result.get(id)
     if (content) {

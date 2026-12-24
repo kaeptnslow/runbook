@@ -62,12 +62,29 @@ export const createCaseSchema = checked(
   }),
 )
 
-/** The key is fixed after creation; a key in the body is ignored (AC-13). */
-export const updateCaseSchema = checked(
-  caseFields.extend({
-    expectedRevision: z.number({ error: "Missing revision" }).int().min(1),
-  }),
-)
+const rawText = z.string().max(RAW, "This text is far too long")
+
+/**
+ * Only the fields that are sent change; omitted fields keep their value. The merged case is
+ * checked against the limits in the store. The key is fixed after creation and ignored (AC-13).
+ */
+export const updateCaseSchema = z.object({
+  kind: z.enum(["test", "task"], { error: "Choose Test or Task" }).optional(),
+  title: rawText.optional(),
+  group: rawText.optional(),
+  preparation: rawText.optional(),
+  steps: z
+    .array(z.object({ action: text, expected: text }))
+    .max(CASE_LIMITS.steps * 4, `Use at most ${CASE_LIMITS.steps} steps`)
+    .optional(),
+  criterion: rawText.optional(),
+  testAccount: rawText.optional(),
+  expectedRevision: z
+    .number({ error: "Send the revision of the case as a whole number" })
+    .int("Send the revision of the case as a whole number")
+    .min(1, "Send the revision of the case as a whole number")
+    .max(Number.MAX_SAFE_INTEGER, "Send the revision of the case as a whole number"),
+})
 
 const caseIds = z
   .array(z.number().int().positive())

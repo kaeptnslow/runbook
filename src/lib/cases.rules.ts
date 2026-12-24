@@ -197,9 +197,13 @@ export function groupCases<T extends { id: number; kind: CaseKind; group: string
 }
 
 /** Distinct group names of a milestone, for suggestions (AC-2). */
-export function groupSuggestions(cases: readonly { id: number; group: string }[]): string[] {
+export function groupSuggestions(
+  cases: readonly { id: number; kind?: CaseKind; group: string }[],
+): string[] {
   const seen = new Map<string, string>()
-  for (const c of [...cases].sort((a, b) => a.id - b.id)) {
+  // Tests first, so a suggestion is spelled like the heading in the list (EC-6).
+  const rank = (c: { kind?: CaseKind }) => (c.kind === "task" ? 1 : 0)
+  for (const c of [...cases].sort((a, b) => rank(a) - rank(b) || a.id - b.id)) {
     const key = groupKey(c.group)
     if (key !== "" && !seen.has(key)) seen.set(key, normalizeLine(c.group))
   }

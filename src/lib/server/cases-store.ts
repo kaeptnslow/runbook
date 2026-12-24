@@ -1,5 +1,7 @@
 import {
   autoCaseKey,
+  caseProblems,
+  normalizeCaseInput,
   groupKey,
   instructionsChanged,
   sameContent,
@@ -20,6 +22,7 @@ export const CASE_MESSAGES = {
   sameMilestone: "Choose another milestone",
   otherProject: "Cases can only be moved within the same project",
   targetGone: "The target milestone no longer exists",
+  requestUsed: "This request was already used for another milestone",
 } as const
 
 type CaseRow = {
@@ -128,14 +131,19 @@ export function createCase(
   input: CaseInput & { key: string; requestId?: string },
 ): Result<CaseView> {
   return transaction(db, () => {
+    const writable = requireWritableMilestone(db, milestoneId)
+    if (!writable.ok) return writable
     if (input.requestId) {
       const existing = db
         .prepare(`SELECT ${COLUMNS} FROM test_cases WHERE create_token = ?`)
         .get(input.requestId) as CaseRow | undefined
-      if (existing) return { ok: true, value: toCase(existing) }
+      if (existing && existing.milestone_id === milestoneId) {
+        return { ok: true, value: toCase(existing) }
+      }
+      if (existing) {
+        return { ok: false, status: 400, error: CASE_MESSAGES.requestUsed } as const
+      }
     }
-    const writable = requireWritableMilestone(db, milestoneId)
-    if (!writable.ok) return writable
     const key = input.key !== "" ? input.key : nextAutoKey(db, writable.value.projectId)
     const created = now()
     try {
@@ -176,7 +184,7 @@ export function createCase(
 export function updateCase(
   db: Database,
   caseId: number,
-  input: CaseInput & { expectedRevision: number },
+  changes: Partial<CaseInput> & { expectedRevision: number },
 ): Result<CaseView> {
   return transaction(db, () => {
     const row = getCaseRow(db, caseId)
@@ -184,8 +192,25 @@ export function updateCase(
     const writable = requireWritableMilestone(db, row.milestone_id)
     if (!writable.ok) return writable
     const current = toCase(row)
+    // Omitted fields keep their value; the merged case must satisfy every limit (AC-4).
+    const defined = Object.fromEntries(
+      Object.entries(changes).filter(([, value]) => value !== undefined),
+    ) as Partial<CaseInput>
+    const input = normalizeCaseInput({
+      kind: defined.kind ?? current.kind,
+      title: defined.title ?? current.title,
+      group: defined.group ?? current.group,
+      preparation: defined.preparation ?? current.preparation,
+      steps: defined.steps ?? current.steps,
+      criterion: defined.criterion ?? current.criterion,
+      testAccount: defined.testAccount ?? current.testAccount,
+    })
+    const problems = caseProblems(input)
+    if (Object.keys(problems).length > 0) {
+      return { ok: false, status: 400, error: Object.values(problems)[0], fieldErrors: problems }
+    }
     if (sameContent(current, input)) return { ok: true, value: current }
-    if (row.revision !== input.expectedRevision) {
+    if (row.revision !== changes.expectedRevision) {
       return { ok: false, status: 409, code: "stale", error: CASE_MESSAGES.stale, current }
     }
     const changed = instructionsChanged(current, input)

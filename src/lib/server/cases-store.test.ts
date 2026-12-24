@@ -161,3 +161,19 @@ describe("move and delete (AC-17 to AC-20, EC-2, EC-4, EC-5)", () => {
     expect(cases.moveTargets(db, "shop", m1)).toEqual([])
   })
 })
+
+describe("QA follow-ups", () => {
+  it("changes only the fields that are sent and checks the merged case", () => {
+    const c = ok(cases.createCase(db, m1, input({ group: "G", preparation: "p", steps: [{ action: "a", expected: "e" }] })))
+    const renamed = ok(cases.updateCase(db, c.id, { title: "Partial", expectedRevision: 1 }))
+    expect(renamed).toMatchObject({ title: "Partial", group: "G", preparation: "p", instructionsRevision: 1 })
+    expect(cases.updateCase(db, c.id, { title: " ", expectedRevision: 2 })).toMatchObject({ status: 400, fieldErrors: { title: "Enter a title" } })
+  })
+
+  it("does not reuse a request ID across milestones", () => {
+    ok(cases.createCase(db, m1, input({ requestId: "same-request" })))
+    expect(cases.createCase(db, m2, input({ requestId: "same-request" }))).toMatchObject({ ok: false, status: 400 })
+    ok(store.completeMilestone(db, m2))
+    expect(cases.createCase(db, m2, input({ requestId: "same-request" }))).toMatchObject({ code: "completed" })
+  })
+})
