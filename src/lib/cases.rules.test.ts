@@ -68,7 +68,8 @@ describe("instructionsChanged (AC-14, AC-15)", () => {
     expect(instructionsChanged(base, { ...base, steps: [{ action: "Click Login", expected: "Other" }] })).toBe(true)
     expect(instructionsChanged(base, { ...base, steps: [...base.steps, { action: "More", expected: "" }] })).toBe(true)
     expect(instructionsChanged(base, { ...base, steps: [] })).toBe(true)
-    expect(instructionsChanged(base, { ...base, title: "New", group: "G", kind: "task", criterion: "c", testAccount: "t" })).toBe(false)
+    const meta: CaseInput = { ...base, title: "New", group: "G", kind: "task", criterion: "c", testAccount: "t" }
+    expect(instructionsChanged(base, meta)).toBe(false)
     expect(instructionsChanged(base, { ...base, preparation: " Open the app\r\n" })).toBe(false)
   })
 

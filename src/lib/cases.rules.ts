@@ -82,7 +82,8 @@ const tooLong = (max: number) => `Use at most ${max.toLocaleString("en")} charac
 
 function lineProblem(value: string, max: number): string | null {
   if (charCount(value) > max) return tooLong(max)
-  if (INVISIBLE_IN_LINE.test(value)) return "Line breaks, control and invisible characters are not allowed"
+  if (INVISIBLE_IN_LINE.test(value))
+    return "Line breaks, control and invisible characters are not allowed"
   return null
 }
 
@@ -138,7 +139,10 @@ export function instructionsChanged(
   if (normalizeText(before.preparation) !== normalizeText(after.preparation)) return true
   const a = normalizeSteps(before.steps)
   const b = normalizeSteps(after.steps)
-  return a.length !== b.length || a.some((s, i) => s.action !== b[i].action || s.expected !== b[i].expected)
+  return (
+    a.length !== b.length ||
+    a.some((s, i) => s.action !== b[i].action || s.expected !== b[i].expected)
+  )
 }
 
 /** True when nothing the operator can edit differs (AC-16). */
@@ -180,7 +184,11 @@ export function groupCases<T extends { id: number; kind: CaseKind; group: string
       general.cases.push(c)
       continue
     }
-    const section = groups.get(key) ?? { key: `group:${key}`, label: normalizeLine(c.group), cases: [] }
+    const section = groups.get(key) ?? {
+      key: `group:${key}`,
+      label: normalizeLine(c.group),
+      cases: [],
+    }
     section.cases.push(c)
     groups.set(key, section)
   }
@@ -198,7 +206,8 @@ export function groupSuggestions(cases: readonly { id: number; group: string }[]
   return [...seen.values()].sort((a, b) => collator.compare(a, b))
 }
 
-export type TextSegment = { kind: "text"; text: string } | { kind: "link"; text: string; href: string }
+export type TextSegment =
+  { kind: "text"; text: string } | { kind: "link"; text: string; href: string }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi
 

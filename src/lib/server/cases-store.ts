@@ -74,7 +74,11 @@ const now = () => new Date().toISOString()
 const caseGone = (): Failure => ({ ok: false, status: 404, error: CASE_MESSAGES.caseGone })
 
 function isUniqueViolation(error: unknown, column: string): boolean {
-  return error instanceof Error && /UNIQUE constraint failed/i.test(error.message) && error.message.includes(column)
+  return (
+    error instanceof Error &&
+    /UNIQUE constraint failed/i.test(error.message) &&
+    error.message.includes(column)
+  )
 }
 
 function getCaseRow(db: Database, id: number): CaseRow | undefined {
@@ -248,7 +252,7 @@ export function moveCases(
         ok: false,
         status: 409,
         code: "conflict",
-        error: `${conflicts.length === 1 ? "This case has an ID" : "These cases have IDs"} that already exist in “${target.value.name}”. Nothing was moved: ${conflicts.map((c) => `${c.title} (${c.case_key})`).join(", ")}`,
+        error: `${conflicts.length === 1 ? "This case has an ID that already exists" : "These cases have IDs that already exist"} in “${target.value.name}”. Nothing was moved: ${conflicts.map((c) => `${c.title} (${c.case_key})`).join(", ")}`,
         cases: conflicts.map((c) => ({ id: c.id, title: c.title, key: c.case_key })),
       }
     }
@@ -290,5 +294,6 @@ export function moveTargets(db: Database, projectId: string, exceptMilestoneId: 
     .prepare(
       "SELECT id, name FROM milestones WHERE project_id = ? AND status = 'open' AND id != ? ORDER BY id DESC",
     )
-    .all(projectId, exceptMilestoneId) as { id: number; name: string }[]
+    .all(projectId, exceptMilestoneId)
+    .map((row) => ({ id: Number(row.id), name: String(row.name) }))
 }

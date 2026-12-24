@@ -4,6 +4,7 @@ import { MilestonePage } from "@/features/projects/milestone-page"
 import { getDb } from "@/lib/server/db"
 import { parseMilestoneId } from "@/lib/server/api"
 import { getMilestone } from "@/lib/server/store"
+import { listCases, moveTargets } from "@/lib/server/cases-store"
 
 async function load(props: PageProps<"/projects/[projectId]/milestones/[milestoneId]">) {
   const { projectId, milestoneId } = await props.params
@@ -25,5 +26,13 @@ export default async function Page(
 ) {
   const milestone = await load(props)
   if (!milestone) notFound()
-  return <MilestonePage milestone={milestone} project={milestone.project} />
+  const db = getDb()
+  return (
+    <MilestonePage
+      milestone={milestone}
+      project={milestone.project}
+      cases={listCases(db, milestone.id)}
+      moveTargets={moveTargets(db, milestone.projectId, milestone.id)}
+    />
+  )
 }
