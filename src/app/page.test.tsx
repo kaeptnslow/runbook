@@ -1,9 +1,18 @@
 import { render, screen } from '@testing-library/react'
 import Home from './page'
 
-vi.mock('next/font/google', () => ({
-  Geist: () => ({ variable: 'font-geist' }),
+vi.mock('next/font/local', () => ({
+  default: () => ({ variable: 'font-local' }),
 }))
+
+beforeAll(() => {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia
+})
 
 const DESCRIPTION =
   'Track manual tests, tasks and automated test runs for each project milestone in one place.'
@@ -15,10 +24,17 @@ describe('Home page', () => {
     expect(screen.getByText(DESCRIPTION)).toBeInTheDocument()
   })
 
-  it('contains no external links and no template images', () => {
+  it('links only to the design system and shows no template images', () => {
     const { container } = render(<Home />)
-    expect(container.querySelectorAll('a')).toHaveLength(0)
+    const links = container.querySelectorAll('a')
+    expect(links).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Design System' })).toHaveAttribute('href', '/design-system')
     expect(container.querySelectorAll('img')).toHaveLength(0)
+  })
+
+  it('offers the theme switch (System, Light, Dark)', () => {
+    render(<Home />)
+    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
   })
 })
 
