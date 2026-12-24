@@ -80,3 +80,18 @@ Ja, weil Bewertungen, Verlauf und Bilder dauerhaft gespeichert werden und Schrei
 - **Rohes Hochladen statt JSON** | **Alternative:** Bild als Text kodiert im JSON | **Abwägung:** Ein Drittel weniger Daten und keine Umrechnung; der Schutz vor fremden Seiten bleibt gleich stark. (2026-12-24)
 - **Bildprüfung über den Aufbau, ohne Bibliothek** | **Alternative:** Bild vollständig dekodieren | **Abwägung:** Kein neues Paket; Bilder werden nie ausgeführt, sondern nur mit festem Format ausgeliefert. Beschädigte Bilder mit intaktem Rahmen zeigt der Browser als defekt an. (2026-12-24)
 - **Nur ein „Undo" je Seite** | **Alternative:** „Undo" an jeder geänderten Zeile | **Abwägung:** „bis zur nächsten Änderung" (AC-3) ist so eindeutig; Undo schützt vor dem letzten Fehlklick. (2026-12-24)
+
+## Umsetzung
+- **Datenhaltung:** dritte Versionsstufe in `src/lib/server/database.ts` (Tabellen `results`, `screenshots`, `result_screenshots`). Alle Regeln in `src/lib/server/results-store.ts`: Bewerten, Undo, Kommentar mit Änderungsstand, Bilder hinzufügen und endgültig löschen, Verlauf, „Pass open cases", Eintrag „Anleitung geändert". `milestone-content.ts` zählt jetzt nach Status, `cases-store.ts` liefert je Fall die neueste Bewertung und kennt „Keep result".
+- **Bilddateien:** `src/lib/server/screenshot-files.ts` (Ordner `screenshots/` im Datenordner, Dateiname = zufällige Kennung). Dateien ohne Eintrag werden nach dem Löschen von Fällen, Meilensteinen und Projekten sowie beim Start entfernt.
+- **Regeln ohne Ein-/Ausgabe:** `src/lib/results.rules.ts` (Grenzen, Statuswechsel, Bildprüfung am Inhalt, Filter), `src/lib/results.schema.ts` (Anfragen).
+- **Schnittstelle:** `POST`/`GET /api/cases/[id]/results`, `POST /api/cases/[id]/undo`, `PATCH /api/results/[id]` (Kommentar), `POST /api/results/[id]/screenshots` (rohes Bild), `GET`/`DELETE /api/screenshots/[token]`, `POST /api/milestones/[id]/pass-open`.
+- **Oberfläche:** `src/features/results/` (Kommentar und Bilder, Bildansicht, Verlauf, Rückfrage „Pass open cases"), `src/features/cases/case-list.tsx` (Bewerten, Undo, Filter, Hinweise), „Keep result" im Dialog „Edit case".
+
+### Abweichungen und Ergänzungen
+- **Herkunftsprüfung:** `checkWriteRequest` nimmt optional eine Liste erlaubter Inhaltstypen; Formular-Typen (`text/plain`, `multipart/form-data`, `application/x-www-form-urlencoded`) werden dabei immer ausgeschlossen. Alle bisherigen Schnittstellen bleiben bei JSON.
+- **Fallzeile (PROJ-1):** kann jetzt von außen auf- und zugeklappt werden (`open`, `onOpenChange`); Hinweise stehen auf schmalen Bildschirmen unter dem Titel.
+- **PROJ-3 AC-12** („keine Bewertungsknöpfe, solange PROJ-4 fehlt") ist mit PROJ-4 erledigt; der zugehörige Komponententest prüft jetzt, dass die Knöpfe erscheinen.
+- **Kommentar:** Zeilenumbrüche werden vereinheitlicht und Steuerzeichen (außer Zeilenumbruch und Tab) entfernt; Rand-Leerzeichen bleiben, damit das automatische Speichern beim Tippen nicht in den Text eingreift.
+- **Herkunft „Undo":** Eine wiederhergestellte Bewertung übernimmt Status, Kommentar, Bilder und Herkunft der früheren und ist im Verlauf als „Restored by Undo" gekennzeichnet; ihr Zeitpunkt ist der des Undo.
+- **Statusmeldungen** stehen direkt an der Zeile bzw. über der Liste, nicht als kurz eingeblendete Meldung.
