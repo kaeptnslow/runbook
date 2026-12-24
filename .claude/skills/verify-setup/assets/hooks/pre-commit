@@ -1,0 +1,32 @@
+#!/bin/sh
+# AI Engineering Kit — commit gate. Opt-in: installed by /verify-setup hooks, never by default.
+# Runs every line of .githooks/commit-checks ("<root>|<command>") and refuses the commit at the
+# first failure. It runs for every commit in this clone, whichever agent or person makes it.
+# The steps come from the project's confirmed check commands — see docs/kit/guides/hooks.md.
+top=$(git rev-parse --show-toplevel) || exit 1
+steps="$top/.githooks/commit-checks"
+if [ ! -f "$steps" ]; then
+  echo "Commit refused: .githooks/commit-checks is missing. Run /verify-setup hooks." >&2
+  exit 1
+fi
+ran=0
+while IFS='|' read -r root cmd || [ -n "$root" ]; do
+  case "$root" in ''|'#'*) continue ;; esac
+  if [ -z "$cmd" ]; then
+    echo "Commit refused: malformed line in .githooks/commit-checks: $root" >&2
+    exit 1
+  fi
+  ran=$((ran + 1))
+  echo "commit check: $cmd  (in $root)" >&2
+  if ! (cd "$top/$root" && sh -c "$cmd") >&2; then
+    echo "" >&2
+    echo "Commit refused: '$cmd' failed in $root." >&2
+    echo "Fix the cause and commit again. Do not bypass or edit this hook to get past it." >&2
+    exit 1
+  fi
+done < "$steps"
+if [ "$ran" -eq 0 ]; then
+  echo "Commit refused: .githooks/commit-checks lists no check. Run /verify-setup hooks." >&2
+  exit 1
+fi
+exit 0

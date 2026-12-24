@@ -1,0 +1,151 @@
+{
+  "version": "0.7.9",
+  "mode": "new",
+  "language": "de",
+  "agents": [
+    "claude"
+  ],
+  "memory": "CLAUDE.md",
+  "createdWith": "create-ai-eng-app",
+  "platform": "web",
+  "stack": {
+    "framework": "nextjs",
+    "backend": "sqlite",
+    "test": "vitest",
+    "e2e": "playwright",
+    "ui": "shadcn",
+    "deploy": "docker",
+    "packageManager": "npm"
+  },
+  "commands": {
+    "dev": null,
+    "build": null,
+    "test": null,
+    "lint": null,
+    "check": null
+  },
+  "checkLayers": [],
+  "checkCoverage": null,
+  "probe": {
+    "kind": null,
+    "baseUrl": null
+  },
+  "layers": [],
+  "law": null,
+  "quality": "standard",
+  "featurePrefix": "PROJ",
+  "managed": {
+    ".claude/skills": [
+      "architecture",
+      "audit",
+      "build",
+      "cleanup",
+      "deploy",
+      "dsgvo",
+      "e2e-tests",
+      "help",
+      "init",
+      "map",
+      "qa",
+      "refactor",
+      "refine",
+      "reverse-spec",
+      "security-check",
+      "starter-kit-migration",
+      "tasks",
+      "verify-setup",
+      "write-spec"
+    ],
+    ".claude/rules": [
+      "general.md",
+      "security.md"
+    ],
+    ".claude/agents": [
+      "qa-engineer.md"
+    ],
+    "docs/production": [
+      "database-optimization.md",
+      "error-tracking.md",
+      "performance.md",
+      "rate-limiting.md",
+      "security-headers.md"
+    ],
+    "docs/stacks": [
+      "backend-supabase.md",
+      "ci-github-actions.md",
+      "deploy-hostinger.md",
+      "deploy-vercel.md",
+      "framework-nextjs.md",
+      "tests-vitest-playwright.md",
+      "ui-shadcn.md"
+    ],
+    "docs/law": [
+      "ai-act.md",
+      "dsg.md",
+      "gdpr.md",
+      "product-liability.md"
+    ],
+    "docs/kit/guides": [
+      "auth-design.md",
+      "checks.md",
+      "design.md",
+      "hooks.md",
+      "security.md"
+    ],
+    "docs/kit/checks": [
+      "plan.cjs"
+    ],
+    "docs/kit": [
+      "CHANGELOG.md",
+      "LICENSE"
+    ]
+  },
+  "hashes": {
+    ".claude/skills/architecture": "231ba506c55a809f",
+    ".claude/skills/audit": "0136503de4db9b7d",
+    ".claude/skills/build": "6383746040c8b7e5",
+    ".claude/skills/cleanup": "9c8fe1e18b4f3cb9",
+    ".claude/skills/deploy": "189046764326b2e4",
+    ".claude/skills/dsgvo": "d2bafab9a8a7ef84",
+    ".claude/skills/e2e-tests": "fe0f54758c495687",
+    ".claude/skills/help": "4ced2f30ab26584f",
+    ".claude/skills/init": "09f977f3aa55542f",
+    ".claude/skills/map": "328661bd5948c65b",
+    ".claude/skills/qa": "9f41b30f85849c69",
+    ".claude/skills/refactor": "323f846720cfcda1",
+    ".claude/skills/refine": "b16cc666218d5417",
+    ".claude/skills/reverse-spec": "4ddb374d1c44142e",
+    ".claude/skills/security-check": "3acf2f299f2f2bc9",
+    ".claude/skills/starter-kit-migration": "e1349ec1d5e9a4a8",
+    ".claude/skills/tasks": "3a9f15c9817c904c",
+    ".claude/skills/verify-setup": "18d5c5d77beae06e",
+    ".claude/skills/write-spec": "212829764d27d1c2",
+    ".claude/rules/general.md": "35a6600b76a9f313",
+    ".claude/rules/security.md": "baf8f6830c11559d",
+    ".claude/agents/qa-engineer.md": "271495ddda55778a",
+    "docs/production/database-optimization.md": "ea25a896ca251692",
+    "docs/production/error-tracking.md": "9a26ae3d0029ae96",
+    "docs/production/performance.md": "c592f2aa3f8eb761",
+    "docs/production/rate-limiting.md": "ae53c1276171f153",
+    "docs/production/security-headers.md": "e0d533266cc33ef2",
+    "docs/stacks/backend-supabase.md": "82fe64de7de1cda7",
+    "docs/stacks/ci-github-actions.md": "44aca56b0c68d1c6",
+    "docs/stacks/deploy-hostinger.md": "e695932a009c76fc",
+    "docs/stacks/deploy-vercel.md": "76675af7e1486260",
+    "docs/stacks/framework-nextjs.md": "58fdf046db275a42",
+    "docs/stacks/tests-vitest-playwright.md": "f5711fd6c50de1cf",
+    "docs/stacks/ui-shadcn.md": "6e4d16596675b2dd",
+    "docs/law/ai-act.md": "ab7a959b366afbff",
+    "docs/law/dsg.md": "8521b1d04b8aa0b1",
+    "docs/law/gdpr.md": "4669e4e2e2964833",
+    "docs/law/product-liability.md": "903520186b59d7a6",
+    "docs/kit/guides/auth-design.md": "09897e302aef0306",
+    "docs/kit/guides/checks.md": "52f76c763bb35e24",
+    "docs/kit/guides/design.md": "0cb8f8ce13c4f128",
+    "docs/kit/guides/hooks.md": "8c8d7a2c6cccefc0",
+    "docs/kit/guides/security.md": "9b79f06306e8bdc8",
+    "docs/kit/checks/plan.cjs": "3e62f8d7dd9c95d4",
+    "docs/kit/CHANGELOG.md": "4a875b6d4e141921",
+    "docs/kit/LICENSE": "0b0f8c55254ab083"
+  }
+}

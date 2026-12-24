@@ -1,0 +1,67 @@
+AI Engineering Kit — License
+
+Copyright (c) 2026 Alex Sprogis. All rights reserved.
+
+This license covers the AI Engineering Kit ("the Kit"): the `create-ai-eng-app`
+scaffolder and everything it installs as framework — skills, rules, agent
+definitions, stack packs, law packs, guides and check scripts.
+
+1. Who this license is for
+
+   "You" means a participant of the AI Engineering Accelerator, or anyone
+   Alex Sprogis has licensed the Kit to in writing. Being able to install the
+   Kit from npm does not by itself grant the rights below; section 3 says what
+   the people you hand a project to may do.
+
+2. What you may do
+
+   a. Use the Kit to build any number of projects, private or commercial,
+      including projects for your employer and your clients.
+   b. Modify the Kit for your own use: change, shorten, extend or rewrite its
+      skills, rules and packs, and add your own.
+   c. Keep the Kit's files, modified or not, inside the repositories of the
+      projects you build with it, and share those repositories with the people
+      who work on them — your team, your employer, your client.
+
+3. Handing a project over
+
+   When you hand a project you built with the Kit to your employer or your
+   client, the Kit's files stay in it. That is not distribution. The recipient,
+   and the developers they engage for that project, may keep using and
+   adapting the Kit within that project — maintain it, extend it, keep
+   developing it — for as long as the project exists.
+
+   They may not take the Kit out of that project to build other projects with
+   it, or pass it on on its own. That needs a license of their own.
+
+4. What you may not do
+
+   a. Pass the Kit, or a modified version of it, as a whole or in substantial
+      part, to anyone this license does not cover — on its own, for example as
+      a template, starter, package, download, course material or public
+      repository whose purpose is to hand others the Kit. A project handed over
+      under section 3 is not this.
+   b. Offer the Kit, or a product or service substantially derived from its
+      skills, rules and packs, as a competing framework, kit or course.
+   c. Remove or alter this license or the copyright notices.
+
+   Publishing a project built with the Kit is fine. Where that project's
+   repository is public, the Kit's files in it remain under this license and
+   give nobody else the rights of sections 2 and 3.
+
+5. What you build is yours
+
+   The applications, code, specifications and documents you create with the
+   Kit belong to you. This license makes no claim on them.
+
+6. No warranty
+
+   The Kit is provided "as is", without warranty of any kind, express or
+   implied. To the extent permitted by law, the author is not liable for any
+   claim, damages or other liability arising from the Kit or its use. The law
+   packs are working aids, not legal advice.
+
+7. Other terms
+
+   The terms of the AI Engineering Accelerator apply in addition. For any use
+   this license does not cover, ask: https://alexsprogis.de
