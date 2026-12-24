@@ -48,10 +48,10 @@ describe("theme store", () => {
   })
 
   it("EC-1: blocked storage keeps the choice in memory, then falls back to system", () => {
-    vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
+    vi.spyOn(Object.getPrototypeOf(window.localStorage), "setItem").mockImplementation(() => {
       throw new Error("QuotaExceeded")
     })
-    vi.spyOn(window.localStorage, "getItem").mockImplementation(() => {
+    vi.spyOn(Object.getPrototypeOf(window.localStorage), "getItem").mockImplementation(() => {
       throw new Error("SecurityError")
     })
     expect(() => setThemeChoice("dark")).not.toThrow()
