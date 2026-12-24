@@ -27,7 +27,7 @@
 |----|---------|-------------|--------|------|---------|
 | PROJ-1 | Design System | Farben, Schrift, Abstände und Grundbausteine der Oberfläche an einer Stelle festlegen und auf einer Übersichtsseite zeigen, damit sich das Aussehen später zentral ändern lässt. | Planned | [features/PROJ-1-design-system/](PROJ-1-design-system/) | 2026-12-24 |
 | PROJ-2 | Projects & Milestones | Projekte mit eindeutiger ID und ihre Meilensteine anlegen, bearbeiten, abschließen und über die Navigation erreichen. | Planned | [features/PROJ-2-projects-milestones/](PROJ-2-projects-milestones/) | 2026-12-24 |
-| PROJ-3 | Manual Test Cases | Tests und Aufgaben je Meilenstein mit Vorbereitung, Schritten und erwartetem Ergebnis anlegen, bearbeiten und als Liste sehen. | Roadmap | — | 2026-12-24 |
+| PROJ-3 | Manual Test Cases | Tests und Aufgaben je Meilenstein mit Vorbereitung, Schritten und erwartetem Ergebnis anlegen, bearbeiten und als Liste sehen. | Planned | [features/PROJ-3-manual-test-cases/](PROJ-3-manual-test-cases/) | 2026-12-24 |
 | PROJ-4 | Results & Screenshots | Fälle mit einem Klick bewerten, Kommentar und Screenshot einfügen, offene Fälle gesammelt bestätigen und den Fortschritt sehen. | Roadmap | — | 2026-12-24 |
 | PROJ-5 | MCP Access | Projekte legen Fälle ohne Doppel an, lesen Ergebnisse samt Bild und setzen Fälle wieder auf „Open“. | Roadmap | — | 2026-12-24 |
 | PROJ-6 | Automated Runs | Projekte tragen automatische Läufe per MCP ein, Runbook zeigt sie getrennt von den manuellen Fällen. | Roadmap | — | 2026-12-24 |
