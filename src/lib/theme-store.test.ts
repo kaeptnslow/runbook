@@ -73,6 +73,13 @@ describe("theme store", () => {
     unsubscribe()
   })
 
+  it("AC-6: catches a device switch that happened before subscribing", () => {
+    systemDark = true
+    const unsubscribe = subscribeThemeChoice(() => {})
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+    unsubscribe()
+  })
+
   it("an explicit choice ignores device changes and notifies subscribers", () => {
     const listener = vi.fn()
     subscribeThemeChoice(listener)

@@ -63,6 +63,8 @@ export function subscribeThemeChoice(listener: () => void): () => void {
   if (!media && typeof window.matchMedia === "function") {
     media = window.matchMedia(DARK_MEDIA_QUERY)
     media.addEventListener("change", onSystemChange)
+    // The device may have switched between the first paint and this subscription.
+    applyThemeChoice()
   }
   return () => {
     listeners.delete(listener)
