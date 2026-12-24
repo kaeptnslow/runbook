@@ -173,13 +173,34 @@ describe("completing with failed runs (AC-13, EC-6)", () => {
     await call("record_run", run({ failed: 2, failures: failures(2) }))
     const first = await call("complete_milestone", { projectId: P, milestone: "v1.0" })
     expect(first.data).toMatchObject({ completed: false, counts: { open: 0, failed: 0, failedRuns: 1 }, failedRuns: [{ name: "e2e", result: "failed", failed: 2 }] })
-    expect(first.data.message).toMatch(/newest automated run failed for 1 name: “e2e” \(2 failed\)/)
+    expect(first.data.message).toMatch(/^Milestone “v1.0” has failed automated runs: the newest run failed for 1 name: “e2e” \(2 failed\)\./)
     await call("record_run", run({ key: "u", name: "unit" }))
     const stale = await call("complete_milestone", { projectId: P, milestone: "v1.0", confirm: first.data.confirmation })
     expect(stale.isError).toBe(true)
     expect(store.getMilestone(db, P, m1)!.status).toBe("open")
     const done = await call("complete_milestone", { projectId: P, milestone: "v1.0", confirm: stale.data.confirmation })
     expect(done.data.completed).toBe(true)
+  })
+
+  it("a passing run arriving while the question is open stops the completion (EC-6)", async () => {
+    await call("record_run", run({ failed: 1, failures: failures(1) }))
+    const first = await call("complete_milestone", { projectId: P, milestone: "v1.0" })
+    await call("record_run", run({ key: "ci-2" }))
+    const stale = await call("complete_milestone", { projectId: P, milestone: "v1.0", confirm: first.data.confirmation })
+    expect(stale.isError).toBe(true)
+    expect(store.getMilestone(db, P, m1)!.status).toBe("open")
+
+    const p = ctx({ milestoneId: String(m1) })
+    await call("record_run", run({ key: "ci-3", failed: 1, failures: failures(1) }))
+    const body = await (await complete.POST(uiReq("POST"), p)).json()
+    await call("record_run", run({ key: "ci-4" }))
+    const expected = { ...body.counts, runsStamp: body.runsStamp }
+    const again = await complete.POST(uiReq("POST", undefined, { expected }), p)
+    expect(again.status).toBe(409)
+    const now = await again.json()
+    expect(now).toMatchObject({ counts: { failedRuns: 0 }, failingRuns: [] })
+    expect(store.getMilestone(db, P, m1)!.status).toBe("open")
+    expect((await complete.POST(uiReq("POST", undefined, { expected: { ...now.counts, runsStamp: now.runsStamp } }), p)).status).toBe(200)
   })
 
   it("UI: asks with the failed runs, then completes with the shown state", async () => {

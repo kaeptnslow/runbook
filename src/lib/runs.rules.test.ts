@@ -58,6 +58,8 @@ describe("checkRun", () => {
     const all = checkRun({ ...base, failed: 250, failures: fail(250) }, NOW)
     expect(all.ok && all.run.tests).toHaveLength(100)
     expect(refused({ ...base, failed: 250, failures: fail(99) })).toMatch(/at least 100/)
+    const broken = [...fail(100), { name: "t100", message: "" }]
+    expect(refused({ ...base, failed: 250, failures: broken })).toMatch(/failures\[100\].*needs a message/)
   })
 
   it("keeps listed passed and skipped tests, not more than their number (AC-4)", () => {

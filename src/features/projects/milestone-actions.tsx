@@ -92,6 +92,8 @@ export function MilestoneActions({
       setCompleteRuns(result.body.failingRuns ?? [])
       setCompleteNotice(expected ? result.body.error : null)
       setCompleteOpen(true)
+      // The page behind the question shows the new state too (PROJ-6 EC-6).
+      if (expected) router.refresh()
       return
     }
     const message = result.kind === "failed" ? result.message : result.body.error

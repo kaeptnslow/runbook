@@ -261,8 +261,10 @@ export function checkRun(input: RunInput, now: Date): Check {
       `failed is ${counts.failed}, but ${failures.length} failures were described. With more than ${RUN_LIMITS.failureDetails} failures, describe at least ${RUN_LIMITS.failureDetails} and at most ${counts.failed}.`,
     )
   }
-  const checkedFailures = checkTests(failures.slice(0, RUN_LIMITS.failureDetails), "failures", "failed", true)
+  // Every entry is checked; only the first 100 are kept (AC-3).
+  const checkedFailures = checkTests(failures, "failures", "failed", true)
   if (!checkedFailures.ok) return refuse(checkedFailures.error)
+  checkedFailures.tests.splice(RUN_LIMITS.failureDetails)
 
   const listed: StoredTest[] = []
   for (const [field, kind] of [

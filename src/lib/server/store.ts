@@ -370,7 +370,9 @@ export function completeMilestone(
       expected.failed === failed &&
       (expected.failedRuns ?? 0) === failedRuns &&
       (expected.runsStamp ?? EMPTY_RUNS_STAMP) === stamp
-    if (needsConfirmation && !matches) {
+    // A confirmation that no longer matches never completes, even if nothing needs confirming
+    // any more: the question shows the new state first (EC-4, PROJ-6 EC-6).
+    if ((needsConfirmation || expected !== undefined) && !matches) {
       return {
         ok: false,
         status: 409,

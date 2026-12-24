@@ -311,12 +311,13 @@ export function completeMilestone(
       `${projectId}/${row.id}/${contentStamp(db, unfinished)}/runs:${stamp}`,
       counts,
     )
-    if (open + failed + failedRuns > 0 && confirm !== token) {
+    // A stale confirmation never completes, also when nothing needs confirming any more (PROJ-6 EC-6).
+    if ((open + failed + failedRuns > 0 || confirm !== undefined) && confirm !== token) {
       const parts: string[] = []
       if (open + failed > 0) parts.push(`still has ${open} open and ${failed} failed cases`)
       if (failedRuns > 0) {
         parts.push(
-          `the newest automated run failed for ${failedRuns === 1 ? "1 name" : `${failedRuns} names`}: ${failing
+          `has failed automated runs: the newest run failed for ${failedRuns === 1 ? "1 name" : `${failedRuns} names`}: ${failing
             .map((r) => `“${r.name}”${r.outcome === "aborted" ? " (did not finish)" : ` (${r.failed} failed)`}`)
             .join(", ")}`,
         )
