@@ -205,7 +205,26 @@ function versionOf(c: CaseView): string {
     revision: c.revision,
     resultId: c.result?.id ?? null,
     commentRevision: c.result?.commentRevision ?? null,
+    images: c.result?.screenshots.length ?? 0,
   })
+}
+
+/**
+ * Which cases in which state a preview covered (EC-2): IDs, revisions, newest results and image
+ * counts. Part of the confirmation value, so swapped content no longer matches even when the
+ * numbers stay the same.
+ */
+function contentStamp(db: Database, caseIds: readonly number[]): string {
+  if (caseIds.length === 0) return ""
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.revision,
+         (SELECT MAX(r.id) FROM results r WHERE r.case_id = c.id) AS result,
+         (SELECT COUNT(*) FROM screenshots s WHERE s.case_id = c.id) AS images
+       FROM test_cases c WHERE c.id IN (SELECT value FROM json_each(?)) ORDER BY c.id`,
+    )
+    .all(JSON.stringify(caseIds)) as { id: number; revision: number; result: number | null; images: number }[]
+  return rows.map((r) => `${r.id}:${r.revision}:${r.result ?? 0}:${r.images}`).join(",")
 }
 
 // ---------- Milestones (AC-4 to AC-6) ----------
@@ -279,12 +298,19 @@ export function completeMilestone(
     }
     const { open, failed } = contentOfMilestone(db, row.id)
     const counts = { open, failed }
-    const token = confirmationToken("complete_milestone", `${projectId}/${row.id}`, counts)
+    const unfinished = listCases(db, row.id)
+      .filter((c) => c.status === "open" || c.status === "failed")
+      .map((c) => c.id)
+    const token = confirmationToken(
+      "complete_milestone",
+      `${projectId}/${row.id}/${contentStamp(db, unfinished)}`,
+      counts,
+    )
     if (open + failed > 0 && confirm !== token) {
       const message = `Milestone “${row.name}” still has ${open} open and ${failed} failed cases.`
       if (confirm !== undefined) {
         return fail(
-          `The numbers have changed since the preview. ${message} Nothing was completed. Check the new numbers and confirm again with the new confirmation value.`,
+          `The confirmation value does not match the current content: it is wrong, or cases changed since the preview. ${message} Nothing was completed. Check the numbers and confirm again with the new confirmation value.`,
           { counts, confirmation: token },
         )
       }
@@ -559,7 +585,7 @@ function preview(
 
 const changedNumbers = (counts: Record<string, number>, confirmation: string) =>
   fail(
-    "The content has changed since the preview. Nothing was deleted. Check the new numbers and confirm again with the new confirmation value.",
+    "The confirmation value does not match the current content: it is wrong, or the content changed since the preview. Nothing was deleted. Check the numbers and confirm again with the new confirmation value.",
     { counts, confirmation },
   )
 
@@ -587,7 +613,7 @@ export function deleteCases(
     const counts = { cases: ids.length, ...attachmentCounts(db, ids) }
     const token = confirmationToken(
       "delete_cases",
-      `${input.projectId}/${found.scope.milestone.id}/${ids.join(",")}`,
+      `${input.projectId}/${found.scope.milestone.id}/${contentStamp(db, ids)}`,
       counts,
     )
     if (input.confirm === undefined) {
@@ -622,7 +648,11 @@ export function deleteMilestone(
       db.prepare("SELECT id FROM test_cases WHERE milestone_id = ?").all(row.id) as { id: number }[]
     ).map((r) => r.id)
     const counts = { cases: content.cases, ...attachmentCounts(db, caseIds), runs: content.runs }
-    const token = confirmationToken("delete_milestone", `${input.projectId}/${row.id}`, counts)
+    const token = confirmationToken(
+      "delete_milestone",
+      `${input.projectId}/${row.id}/${contentStamp(db, caseIds)}`,
+      counts,
+    )
     if (input.confirm === undefined) {
       return preview(
         `This permanently deletes milestone “${row.name}” with ${counts.cases} cases, ${counts.results} results, ${counts.images} images and ${counts.runs} automated runs. It cannot be undone. To delete, call delete_milestone again with confirm set to the confirmation value.`,
@@ -663,7 +693,11 @@ export function deleteProject(
       ...attachmentCounts(db, caseIds),
       runs: totals.runs,
     }
-    const token = confirmationToken("delete_project", project.id, counts)
+    const token = confirmationToken(
+      "delete_project",
+      `${project.id}/${[...project.openMilestones, ...project.completedMilestones].map((m) => `${m.id}:${m.status}`).sort().join(",")}/${contentStamp(db, caseIds)}`,
+      counts,
+    )
     if (input.confirm === undefined) {
       return preview(
         `This permanently deletes project “${project.name}” with ${counts.milestones} milestones (${counts.completedMilestones} of them completed), ${counts.cases} cases, ${counts.results} results, ${counts.images} images and ${counts.runs} automated runs. It cannot be undone. To delete, call delete_project again with confirm set to the confirmation value and confirmProjectId set to the project ID, typed exactly.`,

@@ -31,8 +31,10 @@ export function caseVersion(input: {
   revision: number
   resultId: number | null
   commentRevision: number | null
+  /** Images of the newest result; a new image is a change too. */
+  images?: number
 }): string {
-  return `${input.revision}.${input.resultId ?? 0}.${input.commentRevision ?? 0}`
+  return `${input.revision}.${input.resultId ?? 0}.${input.commentRevision ?? 0}.${input.images ?? 0}`
 }
 
 /** Two FNV-1a 32-bit hashes with different seeds, as hex. Deterministic, not a security feature. */
@@ -89,7 +91,7 @@ export function noteProblem(note: string | undefined | null, word: "note" | "rea
   if (note === undefined || note === null) {
     return `A ${word} is required. Nothing was changed.`
   }
-  if (note.trim() === "") return `The ${word} is empty. Nothing was changed.`
+  if (note.replace(/[\p{Cc}\p{Cf}\p{Z}\s]/gu, "") === "") return `The ${word} is empty. Nothing was changed.`
   if (charCount(note) > MCP_LIMITS.note) {
     return `The ${word} is longer than ${MCP_LIMITS.note.toLocaleString("en")} characters. Nothing was changed.`
   }

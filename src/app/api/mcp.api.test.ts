@@ -436,3 +436,62 @@ describe("AC-18 to AC-20: deleting and protection", () => {
     expect((await call("reopen_milestone", { projectId: P, milestone: "v1.0" })).data.milestone.status).toBe("open")
   })
 })
+
+describe("QA findings", () => {
+  it("EC-2: swapped content with equal numbers is not deleted", async () => {
+    await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [login] })
+    const preview = await call("delete_milestone", { projectId: P, milestone: "v1.0" })
+    const old = cases.listCases(db, m1)[0].id
+    ok(cases.deleteCases(db, m1, [old]))
+    await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [{ key: "new", title: "New" }] })
+    const r = await call("delete_milestone", { projectId: P, milestone: "v1.0", confirm: preview.data.confirmation })
+    expect(r.isError).toBe(true)
+    expect(store.getMilestone(db, P, m1)).not.toBeNull()
+  })
+
+  it("EC-2: completing with swapped open cases needs a new confirmation", async () => {
+    await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [login] })
+    const preview = await call("complete_milestone", { projectId: P, milestone: "v1.0" })
+    ok(results.rateCase(db, cases.listCases(db, m1)[0].id, "passed"))
+    await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [{ key: "new", title: "New" }] })
+    const r = await call("complete_milestone", { projectId: P, milestone: "v1.0", confirm: preview.data.confirmation })
+    expect(r.isError).toBe(true)
+    expect(store.getMilestone(db, P, m1)!.status).toBe("open")
+  })
+
+  it("AC-16: an invisible note counts as empty", async () => {
+    await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [login] })
+    const read = await call("get_case", { projectId: P, milestone: "v1.0", key: "login" })
+    const r = await call("set_case_status", { projectId: P, milestone: "v1.0", key: "login", status: "passed", note: "\u200b\u0000 ", version: read.data.case.version })
+    expect(r.isError).toBe(true)
+  })
+
+  it("AC-17: a new image changes the version", async () => {
+    await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [login] })
+    const rated = ok(results.rateCase(db, cases.listCases(db, m1)[0].id, "failed")).result!
+    const read = await call("get_case", { projectId: P, milestone: "v1.0", key: "login" })
+    ok(results.addScreenshot(db, files, rated.id, png()))
+    const r = await call("set_case_status", { projectId: P, milestone: "v1.0", key: "login", status: "open", note: "Fixed", version: read.data.case.version })
+    expect(r.isError).toBe(true)
+  })
+
+  it("EC-5: a damaged image file is reported, not sent", async () => {
+    await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [login] })
+    const rated = ok(results.rateCase(db, cases.listCases(db, m1)[0].id, "failed")).result!
+    const view = ok(results.addScreenshot(db, files, rated.id, png()))
+    files.remove(view.screenshots[0].token)
+    files.write(view.screenshots[0].token, new TextEncoder().encode("garbage-not-a-png"))
+    const r = await call("get_case", { projectId: P, milestone: "v1.0", key: "login" })
+    expect(r.content.some((c) => c.type === "image")).toBe(false)
+    expect(r.data.imageWarnings).toHaveLength(1)
+  })
+
+  it("refuses lone surrogates and names wrong types", async () => {
+    const r = await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [{ key: "\ud800x", title: "X" }] })
+    expect(r.data.error).toMatch(/invalid Unicode/)
+    expect(cases.listCases(db, m1)).toHaveLength(0)
+    expect((await call("list_milestones", { projectId: 5 })).data.error).toMatch(/projectId must be text/)
+    expect((await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [{ title: "X" }] })).data.error).toMatch(/key is required\. Nothing was changed\./)
+  })
+})
+

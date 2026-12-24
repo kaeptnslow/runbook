@@ -13,6 +13,7 @@ import {
   setCaseStatusSchema,
   upsertCasesSchema,
 } from "../mcp.schema"
+import { inspectImage } from "../results.rules"
 import type { Database } from "./database"
 import * as mcp from "./mcp-store"
 import type { ScreenshotFiles } from "./screenshot-files"
@@ -235,7 +236,8 @@ function toolResult(outcome: mcp.McpOutcome, files: ScreenshotFiles, db: Databas
       | { mime: string }
       | undefined
     const bytes = row ? files.read(image.token) : null
-    if (!row || !bytes) {
+    // A damaged file is reported like a missing one instead of being sent as an image (EC-5).
+    if (!row || !bytes || !inspectImage(bytes).ok) {
       unreadable.push(image.label)
       continue
     }
@@ -257,14 +259,37 @@ function toolResult(outcome: mcp.McpOutcome, files: ScreenshotFiles, db: Databas
   }
 }
 
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/
+
+/** Invalid Unicode would silently become "�" in the database, so two keys could collide. */
+function hasLoneSurrogate(value: unknown): boolean {
+  if (typeof value === "string") return LONE_SURROGATE.test(value)
+  if (Array.isArray(value)) return value.some(hasLoneSurrogate)
+  if (value && typeof value === "object") {
+    return Object.entries(value).some(([k, v]) => LONE_SURROGATE.test(k) || hasLoneSurrogate(v))
+  }
+  return false
+}
+
 function callTool(params: unknown, ctx: ToolContext) {
   const { name, arguments: args } = (params ?? {}) as { name?: unknown; arguments?: unknown }
   const found = TOOLS.find((t) => t.name === name)
   if (!found) return { error: `Unknown tool “${String(name)}”.` }
   const input = args ?? {}
+  if (hasLoneSurrogate(input)) {
+    const body = { error: "The input contains invalid Unicode text (a lone surrogate). Nothing was read or changed." }
+    return {
+      result: {
+        content: [{ type: "text", text: JSON.stringify(body, null, 2) }],
+        structuredContent: body,
+        isError: true,
+      },
+    }
+  }
   const parsed = found.schema.safeParse(input)
   if (!parsed.success) {
-    const message = `${describeZodError(parsed.error, input)}${found.readOnly ? "" : " Nothing was changed."}`
+    const reason = describeZodError(parsed.error, input).replace(/[.\s]*$/, ".")
+    const message = `${reason}${found.readOnly ? "" : " Nothing was changed."}`
     const body = { error: message }
     return {
       result: {

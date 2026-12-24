@@ -7,7 +7,7 @@ describe("MCP rules", () => {
     expect(caseVersion({ ...base, revision: 2 })).not.toBe(v)
     expect(caseVersion({ ...base, resultId: 5 })).not.toBe(v)
     expect(caseVersion({ ...base, commentRevision: 2 })).not.toBe(v)
-    expect(caseVersion({ revision: 1, resultId: null, commentRevision: null })).toBe("1.0.0")
+    expect(caseVersion({ revision: 1, resultId: null, commentRevision: null })).toBe("1.0.0.0")
   })
 
   it("EC-2: the confirmation depends on action, target and numbers, not on their order", () => {

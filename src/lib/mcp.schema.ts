@@ -9,18 +9,22 @@ import { MCP_LIMITS } from "./mcp.rules"
 
 const RAW = 50_000
 
-const projectId = z
-  .string({ error: "projectId is required: the project ID shown under “Connect” in Runbook" })
+/** "x is required" when missing, "x must be text" for another type. */
+const requiredText = (field: string, hint = "") =>
+  z.string({
+    error: (issue) =>
+      issue.input === undefined ? `${field} is required${hint}` : `${field} must be text`,
+  })
+
+const projectId = requiredText("projectId", ": the project ID shown under “Connect” in Runbook")
   .max(200, "This project ID is far too long")
   .describe("The project ID shown under “Connect” on the project page in Runbook.")
 
-const milestone = z
-  .string({ error: "milestone is required: the name of the milestone, e.g. “v1.4”" })
+const milestone = requiredText("milestone", ": the name of the milestone, e.g. “v1.4”")
   .max(1000, "This milestone name is far too long")
   .describe("Name of the milestone, e.g. “v1.4”. Spelling of upper and lower case does not matter.")
 
-const caseKey = z
-  .string({ error: "key is required" })
+const caseKey = requiredText("key")
   .max(RAW, "This text is far too long")
   .describe("The case's own ID from the project, unique within the milestone.")
 
@@ -49,13 +53,13 @@ export const projectOnlySchema = z.object({ projectId })
 
 export const createMilestoneSchema = z.object({
   projectId,
-  name: z.string({ error: "name is required" }).max(1000).describe("Name of the new milestone"),
+  name: requiredText("name").max(1000).describe("Name of the new milestone"),
 })
 
 export const renameMilestoneSchema = z.object({
   projectId,
   milestone,
-  newName: z.string({ error: "newName is required" }).max(1000).describe("New name"),
+  newName: requiredText("newName").max(1000).describe("New name"),
 })
 
 export const milestoneSchema = z.object({ projectId, milestone })
