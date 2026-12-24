@@ -3,9 +3,11 @@
 // so the test starts exactly what the image contains.
 //
 //   node scripts/assemble-runtime.mjs <target-folder>
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+const RUNTIME = new Set(['server.js', 'package.json', 'node_modules', '.next', 'public', 'healthcheck.mjs']);
 
 export function assembleRuntime(target, root = process.cwd()) {
   const standalone = join(root, '.next', 'standalone');
@@ -19,9 +21,10 @@ export function assembleRuntime(target, root = process.cwd()) {
   cpSync(join(root, '.next', 'static'), join(out, '.next', 'static'), { recursive: true });
   if (existsSync(join(root, 'public'))) cpSync(join(root, 'public'), join(out, 'public'), { recursive: true });
   cpSync(join(root, 'scripts', 'healthcheck.mjs'), join(out, 'healthcheck.mjs'));
-  // Never part of the runtime: local data and env files that may sit next to the build.
-  for (const name of ['data', 'backups', '.env', '.env.local', '.env.production', '.env.production.local']) {
-    rmSync(join(out, name), { recursive: true, force: true });
+  // Only what the server runs. The file tracer also copies sources and project documents it finds
+  // along the data folder paths; neither they nor local data or env files belong in the image.
+  for (const name of readdirSync(out)) {
+    if (!RUNTIME.has(name)) rmSync(join(out, name), { recursive: true, force: true });
   }
   return out;
 }
