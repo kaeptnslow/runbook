@@ -10,7 +10,10 @@ export function json(body: unknown, status = 200) {
 }
 
 /** AC-21: every write endpoint calls this first. */
-export function rejectForeignWrite(request: Request): Response | null {
+export function rejectForeignWrite(
+  request: Request,
+  acceptedTypes?: readonly string[],
+): Response | null {
   const h = request.headers
   const check = checkWriteRequest({
     method: request.method,
@@ -20,6 +23,7 @@ export function rejectForeignWrite(request: Request): Response | null {
     forwardedHost: h.get("x-forwarded-host"),
     contentType: h.get("content-type"),
     allowedHosts: parseAllowedHosts(process.env.RUNBOOK_ALLOWED_HOSTS),
+    acceptedTypes,
   })
   return check.ok ? null : json({ error: check.error }, check.status)
 }
@@ -81,3 +85,45 @@ export function parseMilestoneId(value: string): number | null {
 export const parseCaseId = parseMilestoneId
 
 export const notFound = (error: string) => json({ error }, 404)
+
+/** Result IDs in URLs follow the same pattern. */
+export const parseResultId = parseMilestoneId
+
+/**
+ * Reads a raw upload of at most `maxBytes` (PROJ-4 images). Stops reading as soon as the limit is
+ * passed, also when the size was not declared.
+ */
+export async function readBytes(
+  request: Request,
+  maxBytes: number,
+  tooLargeMessage: string,
+): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; response: Response }> {
+  const refuse = () => ({ ok: false as const, response: json({ error: tooLargeMessage }, 413) })
+  const declared = Number(request.headers.get("content-length") ?? 0)
+  if (declared > maxBytes) return refuse()
+  if (!request.body) return { ok: true, bytes: new Uint8Array() }
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        return refuse()
+      }
+      chunks.push(value)
+    }
+  } catch {
+    return { ok: false, response: json({ error: "The request body could not be read." }, 400) }
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return { ok: true, bytes }
+}

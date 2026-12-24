@@ -10,7 +10,20 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // PROJ-4 EC-7: pasted images never run as a page or script. Listed last, so this policy
+      // replaces the general one for image responses.
+      {
+        source: "/api/screenshots/:token",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; sandbox; frame-ancestors 'none'",
+          },
+        ],
+      },
+    ];
   },
 };
 

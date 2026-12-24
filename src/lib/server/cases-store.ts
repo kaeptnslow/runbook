@@ -11,6 +11,7 @@ import {
   type CaseView,
 } from "../cases.rules"
 import { transaction, type Database } from "./database"
+import { latestResults, recordInstructionsChange } from "./results-store"
 import { requireWritableMilestone, type Failure, type Result } from "./store"
 
 /** Data access and rules for manual test cases (PROJ-3). Every rule is enforced here. */
@@ -70,7 +71,28 @@ const toCase = (row: CaseRow): CaseView => ({
   revision: row.revision,
   instructionsRevision: row.instructions_revision,
   status: "open",
+  result: null,
+  changed: false,
 })
+
+/** Adds the newest result of each case: its status, comment and images (PROJ-4). */
+function withResults(db: Database, cases: CaseView[]): CaseView[] {
+  const latest = latestResults(
+    db,
+    cases.map((c) => c.id),
+  )
+  return cases.map((c) => {
+    const result = latest.get(c.id) ?? null
+    return {
+      ...c,
+      status: result?.status ?? "open",
+      result,
+      changed: result?.origin === "change",
+    }
+  })
+}
+
+const caseOf = (db: Database, row: CaseRow) => withResults(db, [toCase(row)])[0]
 
 const now = () => new Date().toISOString()
 
@@ -90,16 +112,19 @@ function getCaseRow(db: Database, id: number): CaseRow | undefined {
 
 export function getCase(db: Database, id: number): CaseView | null {
   const row = getCaseRow(db, id)
-  return row ? toCase(row) : null
+  return row ? caseOf(db, row) : null
 }
 
 /** All cases of a milestone in the order of creation (AC-7). */
 export function listCases(db: Database, milestoneId: number): CaseView[] {
-  return (
-    db
-      .prepare(`SELECT ${COLUMNS} FROM test_cases WHERE milestone_id = ? ORDER BY id`)
-      .all(milestoneId) as CaseRow[]
-  ).map(toCase)
+  return withResults(
+    db,
+    (
+      db
+        .prepare(`SELECT ${COLUMNS} FROM test_cases WHERE milestone_id = ? ORDER BY id`)
+        .all(milestoneId) as CaseRow[]
+    ).map(toCase),
+  )
 }
 
 /** Next free "case-<n>" in the project; skips numbers a custom key already uses (AC-5). */
@@ -138,7 +163,7 @@ export function createCase(
         .prepare(`SELECT ${COLUMNS} FROM test_cases WHERE create_token = ?`)
         .get(input.requestId) as CaseRow | undefined
       if (existing && existing.milestone_id === milestoneId) {
-        return { ok: true, value: toCase(existing) }
+        return { ok: true, value: caseOf(db, existing) }
       }
       if (existing) {
         return { ok: false, status: 400, error: CASE_MESSAGES.requestUsed } as const
@@ -168,7 +193,7 @@ export function createCase(
           created,
           created,
         )
-      return { ok: true, value: toCase(getCaseRow(db, Number(result.lastInsertRowid))!) }
+      return { ok: true, value: caseOf(db, getCaseRow(db, Number(result.lastInsertRowid))!) }
     } catch (error) {
       if (isUniqueViolation(error, "case_key")) return duplicateKey()
       throw error
@@ -184,17 +209,18 @@ export function createCase(
 export function updateCase(
   db: Database,
   caseId: number,
-  changes: Partial<CaseInput> & { expectedRevision: number },
+  changes: Partial<CaseInput> & { expectedRevision: number; keepResult?: boolean },
 ): Result<CaseView> {
   return transaction(db, () => {
     const row = getCaseRow(db, caseId)
     if (!row) return caseGone()
     const writable = requireWritableMilestone(db, row.milestone_id)
     if (!writable.ok) return writable
-    const current = toCase(row)
+    const current = caseOf(db, row)
     // Omitted fields keep their value; the merged case must satisfy every limit (AC-4).
+    const { expectedRevision, keepResult = false, ...fields } = changes
     const defined = Object.fromEntries(
-      Object.entries(changes).filter(([, value]) => value !== undefined),
+      Object.entries(fields).filter(([, value]) => value !== undefined),
     ) as Partial<CaseInput>
     const input = normalizeCaseInput({
       kind: defined.kind ?? current.kind,
@@ -210,7 +236,7 @@ export function updateCase(
       return { ok: false, status: 400, error: Object.values(problems)[0], fieldErrors: problems }
     }
     if (sameContent(current, input)) return { ok: true, value: current }
-    if (row.revision !== changes.expectedRevision) {
+    if (row.revision !== expectedRevision) {
       return { ok: false, status: 409, code: "stale", error: CASE_MESSAGES.stale, current }
     }
     const changed = instructionsChanged(current, input)
@@ -232,7 +258,9 @@ export function updateCase(
       now(),
       caseId,
     )
-    return { ok: true, value: toCase(getCaseRow(db, caseId)!) }
+    // A rated case goes back to "Open" unless "Keep result" was chosen (PROJ-3 AC-14, AC-15).
+    if (changed && !keepResult) recordInstructionsChange(db, caseId)
+    return { ok: true, value: caseOf(db, getCaseRow(db, caseId)!) }
   })
 }
 

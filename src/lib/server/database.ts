@@ -48,6 +48,36 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX test_cases_by_key ON test_cases (case_key);
   `,
+  // PROJ-4: results (the newest one is the status of a case), screenshots and their links.
+  `
+  CREATE TABLE results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id INTEGER NOT NULL REFERENCES test_cases(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('passed', 'failed', 'skipped', 'open')),
+    comment TEXT NOT NULL DEFAULT '',
+    comment_revision INTEGER NOT NULL DEFAULT 1,
+    origin TEXT NOT NULL DEFAULT 'single' CHECK (origin IN ('single', 'bulk', 'mcp', 'change')),
+    restored INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX results_by_case ON results (case_id, id);
+  CREATE TABLE screenshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id INTEGER NOT NULL REFERENCES test_cases(id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    mime TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg', 'image/webp')),
+    bytes INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX screenshots_by_case ON screenshots (case_id);
+  CREATE TABLE result_screenshots (
+    result_id INTEGER NOT NULL REFERENCES results(id) ON DELETE CASCADE,
+    screenshot_id INTEGER NOT NULL REFERENCES screenshots(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (result_id, screenshot_id)
+  );
+  CREATE INDEX result_screenshots_by_screenshot ON result_screenshots (screenshot_id);
+  `,
 ]
 
 export type Database = DatabaseSync

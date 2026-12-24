@@ -3,7 +3,7 @@ import { openDatabase, type Database } from '@/lib/server/database'
 import * as store from '@/lib/server/store'
 
 let db: Database
-vi.mock('@/lib/server/db', () => ({ getDb: () => db }))
+vi.mock('@/lib/server/db', () => ({ getDb: () => db, removeOrphanScreenshots: () => {} }))
 
 const milestoneCases = await import('./milestones/[milestoneId]/cases/route')
 const move = await import('./milestones/[milestoneId]/cases/move/route')

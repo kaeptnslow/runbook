@@ -1,5 +1,8 @@
 /** Rules for manual test cases (PROJ-3): limits, normalization, grouping, change detection, links. */
 
+import type { CaseStatus } from "./case-status"
+import type { ResultView } from "./results.rules"
+
 export const CASE_LIMITS = {
   title: 200,
   group: 60,
@@ -27,14 +30,19 @@ export type CaseInput = {
   testAccount: string
 }
 
-/** One case as the list shows it. Results arrive with PROJ-4; until then every case is "open". */
+/**
+ * One case as the list shows it. The status is that of the newest result, "open" without one
+ * (PROJ-4); `changed` marks a case that is open again because its instructions changed.
+ */
 export type CaseView = CaseInput & {
   id: number
   milestoneId: number
   key: string
   revision: number
   instructionsRevision: number
-  status: "open"
+  status: CaseStatus
+  result: ResultView | null
+  changed: boolean
 }
 
 export const GENERAL_GROUP = "General"

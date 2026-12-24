@@ -41,6 +41,8 @@ export type Failure =
       code: "conflict"
       cases: { id: number; title: string; key: string }[]
     }
+  | { ok: false; status: 409; error: string; code: "superseded" }
+  | { ok: false; status: 413 | 415 | 422 | 507; error: string }
 
 export type Result<T> = { ok: true; value: T } | Failure
 

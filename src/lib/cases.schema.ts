@@ -79,6 +79,8 @@ export const updateCaseSchema = z.object({
     .optional(),
   criterion: rawText.optional(),
   testAccount: rawText.optional(),
+  /** A rated case keeps its result although its instructions change (PROJ-3 AC-15). */
+  keepResult: z.boolean().optional(),
   expectedRevision: z
     .number({ error: "Send the revision of the case as a whole number" })
     .int("Send the revision of the case as a whole number")

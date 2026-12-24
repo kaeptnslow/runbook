@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/server/db"
+import { getDb, removeOrphanScreenshots } from "@/lib/server/db"
 import { readBody, respond } from "@/lib/server/api"
 import { deleteProject, renameProject } from "@/lib/server/store"
 import { deleteProjectSchema, renameSchema } from "@/lib/projects.schema"
@@ -14,5 +14,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/projects/
   const body = await readBody(request, deleteProjectSchema)
   if (!body.ok) return body.response
   const { projectId } = await ctx.params
-  return respond(deleteProject(getDb(), projectId, body.data))
+  const result = deleteProject(getDb(), projectId, body.data)
+  if (result.ok) removeOrphanScreenshots()
+  return respond(result)
 }
