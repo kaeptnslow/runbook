@@ -1,0 +1,62 @@
+import { DatabaseSync } from "node:sqlite"
+
+/**
+ * Schema of the Runbook database. Each entry raises `user_version` by one, so a database of an
+ * older release is upgraded in place on start and keeps its data (AC-20). Never edit an entry
+ * that has shipped; append a new one.
+ */
+const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE projects (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE milestones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'completed')),
+    created_at TEXT NOT NULL,
+    completed_at TEXT,
+    UNIQUE (project_id, name_key)
+  );
+  CREATE INDEX milestones_by_project ON milestones (project_id, status, id);
+  `,
+]
+
+export type Database = DatabaseSync
+
+export function openDatabase(file: string): Database {
+  const db = new DatabaseSync(file)
+  db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;")
+  if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;")
+  migrate(db)
+  return db
+}
+
+function migrate(db: Database) {
+  const { user_version: version } = db.prepare("PRAGMA user_version").get() as {
+    user_version: number
+  }
+  for (let next = version; next < MIGRATIONS.length; next++) {
+    transaction(db, () => {
+      db.exec(MIGRATIONS[next])
+      db.exec(`PRAGMA user_version = ${next + 1}`)
+    })
+  }
+}
+
+/** Runs `work` as one unit; concurrent writers wait instead of interleaving (EC-1 to EC-4). */
+export function transaction<T>(db: Database, work: () => T): T {
+  db.exec("BEGIN IMMEDIATE")
+  try {
+    const result = work()
+    db.exec("COMMIT")
+    return result
+  } catch (error) {
+    db.exec("ROLLBACK")
+    throw error
+  }
+}

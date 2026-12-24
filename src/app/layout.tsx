@@ -5,6 +5,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeSync } from "@/components/theme-sync";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { AppShell } from "@/features/navigation/app-shell";
+import { toNavProjects } from "@/features/navigation/nav-data";
+import { getDb } from "@/lib/server/db";
+import { listProjects } from "@/lib/server/store";
+
+// Every page shows current data from the database; nothing is prerendered at build time.
+export const dynamic = "force-dynamic";
 
 // Fonts ship with the app (AC-5). display "swap": text shows at once in a system font (EC-5).
 const inter = localFont({
@@ -44,7 +51,9 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <ThemeSync />
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider>
+          <AppShell projects={toNavProjects(listProjects(getDb()))}>{children}</AppShell>
+        </TooltipProvider>
       </body>
     </html>
   );

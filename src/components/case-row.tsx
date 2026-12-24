@@ -38,9 +38,9 @@ export function CaseRow({
 }) {
   const commentId = React.useId()
   return (
-    <Collapsible defaultOpen={defaultOpen} className={cn("bg-card", className)}>
-      <div className="flex min-h-10 flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+    <Collapsible defaultOpen={defaultOpen} className={cn("@container bg-card", className)}>
+      <div className="flex min-h-10 flex-col gap-2 px-3 py-2 @xl:flex-row @xl:items-center @xl:gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3 @xl:items-center">
           <StatusBadge status={data.status} className="mt-2.5 sm:mt-0" />
           <CollapsibleTrigger className="group/case focus-ring flex min-h-11 min-w-0 flex-1 items-start gap-1 rounded-md py-2.5 text-left font-medium hover:underline sm:min-h-0 sm:py-0">
             <ChevronRightIcon
@@ -53,7 +53,7 @@ export function CaseRow({
         <div
           role="group"
           aria-label={`Rate ${data.title}`}
-          className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0"
+          className="grid grid-cols-3 gap-2 @xl:flex @xl:shrink-0"
         >
           {RATINGS.map((status) => {
             const Icon = STATUS_ICON[status]
@@ -74,7 +74,7 @@ export function CaseRow({
         </div>
       </div>
       <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 ease-out data-ending-style:h-0 data-starting-style:h-0">
-        <div className="grid gap-4 border-t border-border px-3 py-3 sm:grid-cols-2">
+        <div className="grid gap-4 border-t border-border px-3 py-3 @xl:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-3">
             {data.preparation ? (
               <section>

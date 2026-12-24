@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function DesignSystemPage() {
   return (
-    <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-8">
+    <div className="flex w-full flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
           <Link
@@ -31,6 +31,6 @@ export default function DesignSystemPage() {
         <ShowcasePanel scheme="light" />
         <ShowcasePanel scheme="dark" />
       </div>
-    </main>
+    </div>
   )
 }

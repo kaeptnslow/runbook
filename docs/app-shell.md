@@ -35,4 +35,7 @@ Owner: PROJ-2 (Projects & Milestones). Änderungen am Rahmen laufen über `/refi
 Bis PROJ-8 gibt es keine Anmeldung und keine Rollen, alle Bereiche sind für jedes Gerät im lokalen Netzwerk sichtbar. Die Anmeldeseite kommt mit PROJ-8.
 
 ## Gemeinsame Bausteine
-Noch keine. `/architecture` trägt sie mit Dateipfad ein, sobald sie entworfen sind.
+- **Rahmen mit Navigation:** `src/features/navigation/app-shell.tsx` und `app-sidebar.tsx`, eingebunden im Root-Layout (PROJ-2)
+- **Seitenkopf** (übergeordnete Seiten, Titel, Aktionen rechts): `src/components/page-header.tsx` (PROJ-2)
+- **Listenzustände** Laden, Leer, Fehler: `src/components/list-states.tsx` (PROJ-1)
+- **„Not found"** mit Link zur Startseite: `src/app/not-found.tsx` (PROJ-2)
