@@ -214,3 +214,22 @@ describe("ResultPanel", () => {
     expect(screen.getByText("Broken")).toBeInTheDocument()
   })
 })
+
+describe("hints for statuses set via MCP (PROJ-5)", () => {
+  it("AC-14: shows “Ready for retest” with the note", () => {
+    list([item({ title: "R", status: "open", result: result({ status: "open", origin: "mcp", comment: "Fixed the button" }) })])
+    const hint = screen.getByTestId("mcp-hint")
+    expect(hint).toHaveTextContent("Ready for retest:")
+    expect(hint).toHaveTextContent("Fixed the button")
+  })
+
+  it("AC-15: shows “Set via MCP” with the reason", () => {
+    list([item({ title: "S", status: "skipped", result: result({ status: "skipped", origin: "mcp", comment: "Feature removed" }) })])
+    expect(screen.getByTestId("mcp-hint")).toHaveTextContent("Set via MCP: Feature removed")
+  })
+
+  it("AC-14: no hint once the case is rated again", () => {
+    list([item({ title: "P", status: "passed", result: result({ status: "passed", origin: "single" }) })])
+    expect(screen.queryByTestId("mcp-hint")).toBeNull()
+  })
+})

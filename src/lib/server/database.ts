@@ -102,15 +102,26 @@ function migrate(db: Database) {
   }
 }
 
-/** Runs `work` as one unit; concurrent writers wait instead of interleaving (EC-1 to EC-4). */
+const depth = new WeakMap<Database, number>()
+
+/**
+ * Runs `work` as one unit; concurrent writers wait instead of interleaving (EC-1 to EC-4). Nested
+ * calls become savepoints, so several store operations can form one all-or-nothing unit
+ * (PROJ-5 AC-7): a throw anywhere rolls back everything of the outermost unit.
+ */
 export function transaction<T>(db: Database, work: () => T): T {
-  db.exec("BEGIN IMMEDIATE")
+  const level = depth.get(db) ?? 0
+  const savepoint = `nested_${level}`
+  db.exec(level === 0 ? "BEGIN IMMEDIATE" : `SAVEPOINT ${savepoint}`)
+  depth.set(db, level + 1)
   try {
     const result = work()
-    db.exec("COMMIT")
+    db.exec(level === 0 ? "COMMIT" : `RELEASE ${savepoint}`)
     return result
   } catch (error) {
-    db.exec("ROLLBACK")
+    db.exec(level === 0 ? "ROLLBACK" : `ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`)
     throw error
+  } finally {
+    depth.set(db, level)
   }
 }

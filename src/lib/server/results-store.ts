@@ -380,3 +380,33 @@ export function recordInstructionsChange(db: Database, caseId: number): void {
   if (latest && latest.status !== "open") insertResult(db, caseId, { status: "open", origin: "change" })
 }
 
+
+/**
+ * A status set by a project via MCP (PROJ-5 AC-14, AC-15): a new entry with origin "mcp" whose
+ * comment is the note or reason. Called inside the caller's transaction after its checks.
+ */
+export function recordMcpResult(
+  db: Database,
+  caseId: number,
+  status: CaseStatus,
+  note: string,
+): ResultView {
+  const id = insertResult(db, caseId, { status, comment: note, origin: "mcp" })
+  return viewOf(db, id)
+}
+
+/** Number of results and images of the given cases, for the deletion preview (PROJ-5 AC-18). */
+export function attachmentCounts(
+  db: Database,
+  caseIds: readonly number[],
+): { results: number; images: number } {
+  if (caseIds.length === 0) return { results: 0, images: 0 }
+  const ids = JSON.stringify(caseIds)
+  const { results } = db
+    .prepare("SELECT COUNT(*) AS results FROM results WHERE case_id IN (SELECT value FROM json_each(?))")
+    .get(ids) as { results: number }
+  const { images } = db
+    .prepare("SELECT COUNT(*) AS images FROM screenshots WHERE case_id IN (SELECT value FROM json_each(?))")
+    .get(ids) as { images: number }
+  return { results, images }
+}

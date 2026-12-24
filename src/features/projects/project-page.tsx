@@ -1,6 +1,7 @@
 import { EmptyState } from "@/components/list-states"
 import { PageHeader } from "@/components/page-header"
 import type { ProjectOverview } from "@/lib/server/store"
+import { ConnectButton } from "./connect-dialog"
 import { CopyIdButton } from "./copy-id-button"
 import { MilestoneList } from "./milestone-list"
 import {
@@ -25,6 +26,7 @@ export function ProjectPage({
         meta={<CopyIdButton id={project.id} />}
         actions={
           <>
+            <ConnectButton projectId={project.id} />
             <EditProjectButton projectId={project.id} name={project.name} />
             <DeleteProjectButton
               projectId={project.id}

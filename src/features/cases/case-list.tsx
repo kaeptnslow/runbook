@@ -22,6 +22,9 @@ import {
   type RatingStatus,
   type ResultView,
 } from "@/lib/results.rules"
+import { READY_FOR_RETEST, SET_VIA_MCP, isReadyForRetest, isSetViaMcp } from "@/lib/mcp.rules"
+import { LinkedText } from "@/components/linked-text"
+import { cn } from "@/lib/utils"
 import { count } from "@/features/projects/plural"
 import { rateCase, undoRating } from "@/features/results/api"
 import { HistoryDialog } from "@/features/results/history-dialog"
@@ -351,6 +354,15 @@ export function CaseList({
                           details={
                             <div>
                               <CaseDetails item={item} />
+                              {item.result && isReadyForRetest(item.result) && (
+                                <section className="flex min-w-0 flex-col gap-0.5 border-t border-border px-3 py-3">
+                                  <h4 className="text-xs text-muted-foreground">
+                                    {READY_FOR_RETEST} · note from the project ·{" "}
+                                    <LocalTime iso={item.result.createdAt} />
+                                  </h4>
+                                  <LinkedText text={item.result.comment} />
+                                </section>
+                              )}
                               {rated && (
                                 <div className="border-t border-border px-3 py-3">
                                   <ResultPanel
@@ -463,6 +475,23 @@ function RowHints({ item }: { item: CaseView }) {
   const result = item.result
   if (item.changed) {
     return <span className="text-xs text-muted-foreground">{CHANGED_HINT}</span>
+  }
+  // Set by a project via MCP (PROJ-5 AC-14, AC-15): label and the note, full text in the details.
+  if (result && (isReadyForRetest(result) || isSetViaMcp(result))) {
+    const label = isReadyForRetest(result) ? READY_FOR_RETEST : SET_VIA_MCP
+    return (
+      <span
+        data-testid="mcp-hint"
+        title={result.comment}
+        className="flex min-w-0 max-w-full gap-1 text-xs @xl:max-w-80"
+      >
+        <span className={cn("shrink-0 font-medium", label === READY_FOR_RETEST ? "text-foreground" : "text-muted-foreground")}>
+          {label}
+          {result.comment ? ": " : ""}
+        </span>
+        {result.comment && <span className="truncate text-muted-foreground">{result.comment}</span>}
+      </span>
+    )
   }
   if (result?.status === "passed" && result.origin === "bulk") {
     return (
