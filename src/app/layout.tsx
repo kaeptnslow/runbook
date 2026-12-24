@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "app",
-  description: "Built with the AI Engineering Kit",
+  title: "Runbook",
+  description:
+    "Track manual tests, tasks and automated test runs for each project milestone in one place.",
 };
 
 export default function RootLayout({
