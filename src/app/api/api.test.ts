@@ -2,7 +2,7 @@
 import { openDatabase, type Database } from '@/lib/server/database'
 
 let db: Database
-vi.mock('@/lib/server/db', () => ({ getDb: () => db }))
+vi.mock('@/lib/server/db', () => ({ getDb: () => db, removeOrphanScreenshots: () => {} }))
 
 const projects = await import('./projects/route')
 const project = await import('./projects/[projectId]/route')

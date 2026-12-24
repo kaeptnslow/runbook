@@ -56,3 +56,17 @@ describe("isLocalHost (AC-21, DNS rebinding)", () => {
     expect(isLocalHost("other.example", allowed)).toBe(true)
   })
 })
+
+describe("checkWriteRequest with image uploads (PROJ-4)", () => {
+  const images = ["image/png", "image/jpeg", "image/webp"]
+  it("accepts the listed image types and still refuses JSON-less form types", () => {
+    expect(checkWriteRequest({ ...base, contentType: "image/png", acceptedTypes: images })).toEqual({ ok: true })
+    expect(checkWriteRequest({ ...base, contentType: "application/json", acceptedTypes: images })).toMatchObject({ ok: false, status: 415 })
+    const form = checkWriteRequest({ ...base, contentType: "text/plain", acceptedTypes: [...images, "text/plain"] })
+    expect(form).toMatchObject({ ok: false, status: 415 })
+  })
+  it("keeps the origin check for uploads", () => {
+    const foreign = checkWriteRequest({ ...base, contentType: "image/png", acceptedTypes: images, origin: "https://evil.example", secFetchSite: "cross-site" })
+    expect(foreign).toMatchObject({ ok: false, status: 403 })
+  })
+})
