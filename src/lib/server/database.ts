@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite"
+import { isWriteLocked, RestoreInProgressError } from "./maintenance"
 
 /**
  * Schema of the Runbook database. Each entry raises `user_version` by one, so a database of an
@@ -123,6 +124,37 @@ export function openDatabase(file: string): Database {
   return db
 }
 
+/**
+ * Tables and columns a database of the given version must have (PROJ-7 EC-1): built from the
+ * migrations in memory, so a backup's structure can be compared before it is restored.
+ */
+const expectedCache = new Map<number, Map<string, Set<string>>>()
+
+export function expectedColumns(version: number): Map<string, Set<string>> {
+  const known = expectedCache.get(version)
+  if (known) return known
+  const db = new DatabaseSync(":memory:")
+  try {
+    for (const sql of MIGRATIONS.slice(0, version)) db.exec(sql)
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all() as { name: string }[]
+    const result = new Map(
+      tables.map(({ name }) => [
+        name,
+        new Set((db.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]).map((c) => c.name)),
+      ]),
+    )
+    expectedCache.set(version, result)
+    return result
+  } finally {
+    db.close()
+  }
+}
+
+/** Schema version this release writes; a backup with a higher one is refused (PROJ-7 EC-6). */
+export const SCHEMA_VERSION = MIGRATIONS.length
+
 function migrate(db: Database) {
   const { user_version: version } = db.prepare("PRAGMA user_version").get() as {
     user_version: number
@@ -144,6 +176,8 @@ const depth = new WeakMap<Database, number>()
  */
 export function transaction<T>(db: Database, work: () => T): T {
   const level = depth.get(db) ?? 0
+  // PROJ-7 EC-3: a change that slipped past the route checks still never reaches the database.
+  if (level === 0 && isWriteLocked(db)) throw new RestoreInProgressError()
   const savepoint = `nested_${level}`
   db.exec(level === 0 ? "BEGIN IMMEDIATE" : `SAVEPOINT ${savepoint}`)
   depth.set(db, level + 1)

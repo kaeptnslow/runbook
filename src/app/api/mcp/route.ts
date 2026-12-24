@@ -1,4 +1,4 @@
-import { json, rejectForeignWrite } from "@/lib/server/api"
+import { json, rejectForeignOrigin } from "@/lib/server/api"
 import { getDb, getScreenshotFiles, removeOrphanScreenshots } from "@/lib/server/db"
 import { handleMessage, RPC } from "@/lib/server/mcp-server"
 
@@ -15,7 +15,8 @@ const rpcError = (code: number, message: string, status = 200) =>
   Response.json({ jsonrpc: "2.0", id: null, error: { code, message } }, { status })
 
 export async function POST(request: Request) {
-  const rejected = rejectForeignWrite(request)
+  // Reading commands keep working during a restore; changing ones are refused there (PROJ-7 EC-3).
+  const rejected = rejectForeignOrigin(request)
   if (rejected) return rejected
   const declared = Number(request.headers.get("content-length") ?? 0)
   if (declared > MAX_BODY_BYTES) return rpcError(RPC.invalidRequest, TOO_LARGE, 413)

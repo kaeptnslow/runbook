@@ -9,6 +9,18 @@ import { AppShell } from "@/features/navigation/app-shell";
 import { toNavProjects } from "@/features/navigation/nav-data";
 import { getDb } from "@/lib/server/db";
 import { listProjects } from "@/lib/server/store";
+import { backupContext } from "@/lib/server/backup-runtime";
+import { warningOf } from "@/lib/server/backups";
+import type { BackupWarning } from "@/lib/backups.rules";
+
+/** PROJ-7 AC-11: a broken check must never take the page down. */
+function currentBackupWarning(): BackupWarning {
+  try {
+    return warningOf(backupContext());
+  } catch {
+    return null;
+  }
+}
 
 // Every page shows current data from the database; nothing is prerendered at build time.
 export const dynamic = "force-dynamic";
@@ -52,7 +64,7 @@ export default function RootLayout({
       <body className="antialiased">
         <ThemeSync />
         <TooltipProvider>
-          <AppShell projects={toNavProjects(listProjects(getDb()))}>{children}</AppShell>
+          <AppShell projects={toNavProjects(listProjects(getDb()))} backupWarning={currentBackupWarning()}>{children}</AppShell>
         </TooltipProvider>
       </body>
     </html>

@@ -70,3 +70,14 @@ describe("checkWriteRequest with image uploads (PROJ-4)", () => {
     expect(foreign).toMatchObject({ ok: false, status: 403 })
   })
 })
+
+describe("PROJ-7 AC-17: host names", () => {
+  it("does not trust a local X-Forwarded-Host next to a foreign Host (DNS rebinding)", async () => {
+    const { checkSensitiveRead } = await import("./same-origin.rules")
+    expect(checkSensitiveRead({ secFetchSite: "same-origin", host: "evil.example:3000", forwardedHost: "localhost:3000" }).ok).toBe(false)
+    expect(checkSensitiveRead({ secFetchSite: "same-origin", host: "localhost:3000", forwardedHost: "evil.example" }).ok).toBe(false)
+    expect(checkSensitiveRead({ secFetchSite: "same-origin", host: "localhost:3000", forwardedHost: null }).ok).toBe(true)
+    expect(checkSensitiveRead({ secFetchSite: "none", host: "runbook.lan", forwardedHost: "runbook.lan" }).ok).toBe(true)
+    expect(checkSensitiveRead({ secFetchSite: "cross-site", host: "localhost", forwardedHost: null }).ok).toBe(false)
+  })
+})

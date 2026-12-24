@@ -63,6 +63,21 @@ export function parseAllowedHosts(value: string | undefined): string[] {
     .filter(Boolean)
 }
 
+/**
+ * Every host name the request names must be local. A rebound page can add its own
+ * X-Forwarded-Host, so that header alone never vouches for the request (PROJ-7 AC-17).
+ */
+function hostsAreLocal(info: {
+  host: string | null
+  forwardedHost: string | null
+  allowedHosts?: readonly string[]
+}): boolean {
+  const names = [info.host, ...(info.forwardedHost ?? "").split(",")]
+    .map((value) => (value ?? "").trim())
+    .filter(Boolean)
+  return names.length > 0 && names.every((name) => isLocalHost(name, info.allowedHosts))
+}
+
 export function checkWriteRequest(info: WriteRequestInfo): WriteCheck {
   if (SAFE_METHODS.has(info.method.toUpperCase())) return { ok: true }
 
@@ -71,7 +86,7 @@ export function checkWriteRequest(info: WriteRequestInfo): WriteCheck {
   }
 
   const ownHost = (info.forwardedHost ?? info.host ?? "").split(",")[0].trim().toLowerCase()
-  if (!isLocalHost(ownHost, info.allowedHosts)) {
+  if (!hostsAreLocal(info)) {
     return { ok: false, status: 403, error: FOREIGN }
   }
 
@@ -98,5 +113,23 @@ export function checkWriteRequest(info: WriteRequestInfo): WriteCheck {
       error: info.acceptedTypes ? UNSUPPORTED_TYPE : "Send the request as JSON.",
     }
   }
+  return { ok: true }
+}
+
+/**
+ * PROJ-7 AC-17: reading a backup (download, overview before restore) is refused when the browser
+ * marks the request as coming from another site, or when the host name is not a local one (DNS
+ * rebinding). Typing the address or following a link within Runbook still works.
+ */
+export function checkSensitiveRead(info: {
+  secFetchSite: string | null
+  host: string | null
+  forwardedHost: string | null
+  allowedHosts?: readonly string[]
+}): WriteCheck {
+  if (info.secFetchSite && !["same-origin", "none"].includes(info.secFetchSite.toLowerCase())) {
+    return { ok: false, status: 403, error: FOREIGN }
+  }
+  if (!hostsAreLocal(info)) return { ok: false, status: 403, error: FOREIGN }
   return { ok: true }
 }

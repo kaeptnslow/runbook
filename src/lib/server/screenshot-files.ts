@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Database } from "./database"
+import { imagesHeld } from "./maintenance"
 
 /**
  * Screenshot files next to the database (ADR-002). File names are the random tokens of the
@@ -44,9 +45,12 @@ export function screenshotFiles(directory: string): ScreenshotFiles {
       }
     },
     remove(token) {
+      // A running backup still reads this file; the next sweep removes it (PROJ-7 EC-8).
+      if (imagesHeld()) return
       rmSync(pathOf(token), { force: true })
     },
     sweep(db) {
+      if (imagesHeld()) return 0
       let names: string[]
       try {
         names = readdirSync(directory)
