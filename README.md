@@ -40,7 +40,7 @@ Die erste Version hat **keine Anmeldung**. Jedes Gerät im selben Netzwerk kann 
 - Vitest und Playwright
 - npm
 
-Daten liegen in SQLite, Screenshots als Dateien daneben. Vorgesehen ist der Betrieb in einem einzelnen Docker-Container auf einem eigenen Server. Die Oberfläche und der Code sind englisch, die Projektdokumente deutsch.
+Daten liegen in SQLite, Screenshots als Dateien daneben. Runbook läuft in einem einzelnen Docker-Container auf einem eigenen Server, die Installation beschreibt [docs/installation.md](docs/installation.md). Die Oberfläche und der Code sind englisch, die Projektdokumente deutsch.
 
 ## Lokal starten
 
@@ -61,7 +61,9 @@ Danach ist die Anwendung unter <http://localhost:3000> erreichbar.
 | `RUNBOOK_BACKUP_DIR` | Ordner für die Sicherungen, am besten auf einem anderen Datenträger | `backups/` im Datenordner, schützt nicht bei einem Ausfall dieses Datenträgers |
 | `RUNBOOK_ALLOWED_HOSTS` | Weitere Hostnamen, unter denen Runbook erreichbar ist, durch Kommas getrennt | nur lokale Namen und IP-Adressen |
 
-Runbook sichert jede Nacht um 03:00 Uhr Serverzeit und holt eine ausgefallene Sicherung beim Start nach. Wiederhergestellt wird auf der Seite „Backups“. Für einen Umzug genügt es, eine Sicherungsdatei in den Sicherungsordner des neuen Servers zu legen.
+Für den Betrieb im Container stehen alle Einstellungen in der [Installationsanleitung](docs/installation.md), dort auch Port und Zeitzone.
+
+Runbook sichert jede Nacht um 03:00 Uhr Ortszeit (Zeitzone `TZ`, im Container voreingestellt `Europe/Berlin`) und holt eine ausgefallene Sicherung beim Start nach. Wiederhergestellt wird auf der Seite „Backups“. Für einen Umzug genügt es, eine Sicherungsdatei in den Sicherungsordner des neuen Servers zu legen.
 
 ## Prüfungen
 
@@ -86,3 +88,4 @@ Das Projekt wird spezifikationsgetrieben entwickelt: Spezifikation, Architektur,
 - [Datenmodell](docs/data-model.md)
 - [Projektweite Entscheidungen](docs/decisions.md)
 - [Design System](docs/design-system.md)
+- [Installation mit Docker](docs/installation.md)

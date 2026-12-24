@@ -274,7 +274,7 @@ export function inspectBackupFile(path: string, depth: "quick" | "full"): Inspec
  */
 export async function prepareRestore(backupPath: string, stagingDir: string): Promise<void> {
   rmSync(stagingDir, { recursive: true, force: true })
-  const imagesDir = join(stagingDir, "screenshots")
+  const imagesDir = join(/*turbopackIgnore: true*/ stagingDir, "screenshots")
   mkdirSync(imagesDir, { recursive: true })
   const dbPath = join(stagingDir, "runbook.db")
 

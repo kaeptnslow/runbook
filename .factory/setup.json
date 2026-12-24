@@ -7,6 +7,7 @@
     "typecheck": "npm run typecheck",
     "structure": "npm run check:structure",
     "test": "npm test",
-    "build": "npm run build"
+    "build": "npm run build",
+    "production": "npm run test:production"
   }
 }
