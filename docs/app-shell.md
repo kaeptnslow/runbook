@@ -18,6 +18,7 @@ Owner: PROJ-2 (Projects & Milestones). Änderungen am Rahmen laufen über `/refi
 | **Milestone → Manual** | Testfälle abarbeiten | PROJ-3, PROJ-4 |
 | **Milestone → Automated** | Automatische Läufe ansehen | PROJ-6 |
 | **Design System** | Farben und Bausteine ansehen, erreichbar über einen kleinen Link unten in der Navigation | PROJ-1 |
+| **Backups** | Sicherungen ansehen, von Hand sichern, herunterladen und wiederherstellen, erreichbar über einen Link unten in der Navigation; ein Hinweis oben auf jeder Seite meldet Probleme | PROJ-7 |
 
 ## Aufteilung
 - **Navigation links:** oben „Runbook“, darunter die Projekte mit ihren offenen Meilensteinen und dem Stand (zum Beispiel „3/6“), unten der Link zum Design System. Abgeschlossene Meilensteine stehen nur auf der Projektseite.

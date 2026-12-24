@@ -81,3 +81,19 @@ Ja, weil Dateien auf dem Server geschrieben, geprüft und ausgetauscht werden un
 - **„Weekly" abgeleitet** | **Alternative:** eigene Art beim Schreiben | **Abwägung:** Ob eine Sicherung die erste der Woche ist, steht erst fest, wenn sie geschrieben ist; abgeleitet bleibt es stimmig, auch nach dem Löschen. (2026-12-24)
 - **Austausch per Umbenennen mit Markierung** | **Alternative:** Inhalt in die offene Datenbank kopieren | **Abwägung:** Umbenennen ist ein Schritt ohne Mischzustand und übersteht einen Neustart (EC-2). (2026-12-24)
 - **Fortschritt ohne Prozentangabe** | **Alternative:** Prozent je Bild | **Abwägung:** Eine Sicherung dauert bei der geplanten Datenmenge Sekunden; „Backing up…" bis zum Ergebnis genügt. (2026-12-24)
+
+## Umsetzung
+- **Regeln ohne Ein-/Ausgabe:** `src/lib/backups.rules.ts` (Dateinamen, Aufbewahrung, „Weekly", Fälligkeit 03:00, Hinweis nach 48 Stunden, `RESTORE`).
+- **Sicherungsdatei:** `src/lib/server/backup-file.ts` (Schreiben über `.partial` mit Prüfung und Umbenennen, schnelle und gründliche Prüfung, Vorbereiten des neuen Stands mit Migrationen).
+- **Austausch:** `src/lib/server/restore-swap.ts` (Arbeitsordner `.restore`, Markierung `commit`, Fortsetzen oder Verwerfen beim Öffnen der Datenbank in `db.ts`).
+- **Ablauf:** `src/lib/server/backups.ts` (Liste, Sichern, Aufräumen, Übersicht, Wiederherstellen, Hinweis, täglicher Takt), `src/lib/server/maintenance.ts` (eine Operation zurzeit, Schreibsperre, Bilder zurückhalten), `src/lib/server/backup-runtime.ts` (echte Ordner und Verbindung).
+- **Zeitgeber:** `src/instrumentation.ts` startet `src/lib/server/backup-schedule.ts` einmal je Serverprozess.
+- **Endpunkte:** `POST /api/backups` (Back up now), `GET /api/backups/[name]` (Übersicht), `GET /api/backups/[name]/download`, `POST /api/backups/[name]/restore` mit `{ "confirm": "RESTORE" }`.
+- **Oberfläche:** `src/app/backups/page.tsx`, `src/features/backups/` (Liste, Dialog, Hinweis), Link in `app-sidebar.tsx`, Hinweis über `app-shell.tsx` aus `layout.tsx`.
+
+### Abweichungen und Ergänzungen
+- **Schreibsperre doppelt:** Neben der Prüfung an den Endpunkten (Antwort 423 „Restore in progress. Nothing was changed.", MCP-Befehle mit Änderung liefern denselben Fehler) setzt Runbook die laufende Datenbank während des Wiederherstellens auf „nur lesen". So geht auch eine Änderung, die schon unterwegs war, nicht verloren, sondern wird abgelehnt. Lesende MCP-Befehle bleiben möglich.
+- **Gleichzeitiger Auslöser (EC-4):** Antwort 409 mit „A backup is already running." bzw. „Restore in progress.".
+- **Download nur für brauchbare Sicherungen:** Unbrauchbare Dateien zeigen keinen Download-Knopf; der Endpunkt antwortet 404.
+- **Fehlende Bilddateien:** Fehlt eine Bilddatei schon vor der Sicherung, wird ihr Eintrag in der Sicherung entfernt, damit kein Fall auf ein fehlendes Bild zeigt (EC-8).
+- **Nach dem Wiederherstellen** lädt die Seite vollständig neu und zeigt „The backup was restored"; die vorherige Sicherung steht als „Before restore" in der Liste.
