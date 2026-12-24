@@ -83,7 +83,6 @@
       "Bash(git clean:*)",
       "Bash(git config core.hooksPath*)",
       "Bash(git config * core.hooksPath*)",
-      "Bash(git push:*)",
       "Bash(supabase db push:*)",
       "Bash(npx supabase db push:*)",
       "Bash(supabase migration repair:*)",
