@@ -2,15 +2,21 @@
 
 Ein schlankes, digitales Runbook für Softwareprojekte. Runbook zeigt je Projekt und Meilenstein, welche manuellen Tests und Aufgaben noch offen sind und was die automatischen Testläufe ergeben haben.
 
-> **Stand: in Entwicklung.** Bisher steht das Grundgerüst mit einer Startseite und den UI-Bausteinen. Die unten beschriebenen Funktionen sind geplant, aber noch nicht gebaut. Den aktuellen Stand je Feature zeigt [features/INDEX.md](features/INDEX.md).
-
 ## Wozu
 
-Wer mit KI entwickelt, muss vor dem Abschluss eines Meilensteins trotzdem manuell testen. Umfangreiche Testverwaltungen sind dafür oft zu schwerfällig. Runbook ist eine einfache Liste, in der sich Ergebnisse schnell setzen und Fehler mit Screenshot belegen lassen.
+Kurz vor einem Release stellt sich immer dieselbe Frage: Was muss noch geprüft werden, und was hat schon funktioniert? Die Antwort liegt oft verstreut in Markdown-Listen, Notizen, Chatverläufen und Build-Protokollen. Eine große Testverwaltung wäre die Alternative, ist für kleine Projekte aber meist zu viel Aufwand.
 
-Die Projekte tragen Testfälle und Ergebnisse per MCP (Model Context Protocol) ein und lesen Befunde wieder aus. Runbook ist Ablage und Übersicht: Es führt selbst keine Tests aus und stößt keine Abläufe an.
+Runbook bringt das an einem Ort zusammen:
 
-## Geplanter Funktionsumfang
+- **Alles Offene auf einer Seite:** alle Tests und Aufgaben eines Meilensteins, nach Gruppen sortiert, mit Fortschritt
+- **Schnell abarbeiten:** ein Klick setzt das Ergebnis, ein Screenshot wird direkt aus der Zwischenablage eingefügt
+- **Nachvollziehbar:** jede Bewertung bleibt im Verlauf, auch nach Korrekturen und erneuten Prüfungen
+- **Automatische Läufe daneben:** ihre Ergebnisse stehen beim selben Meilenstein, ohne die manuellen Prüfungen zu überschreiben
+- **Angebunden an die Projekte:** über MCP (Model Context Protocol) lassen sich Testfälle eintragen und Befunde abholen
+
+Runbook ist Ablage und Übersicht. Es führt selbst keine Tests aus und stößt keine Abläufe an.
+
+## Funktionsumfang
 
 | Bereich | Inhalt |
 |---|---|
@@ -34,7 +40,7 @@ Die erste Version hat **keine Anmeldung**. Jedes Gerät im selben Netzwerk kann 
 - Vitest und Playwright
 - npm
 
-Geplant sind SQLite als Datenbank, Screenshots als Dateien daneben und der Betrieb in einem einzelnen Docker-Container auf einem eigenen Server. Die Oberfläche und der Code sind englisch, die Projektdokumente deutsch.
+Daten liegen in SQLite, Screenshots als Dateien daneben. Vorgesehen ist der Betrieb in einem einzelnen Docker-Container auf einem eigenen Server. Die Oberfläche und der Code sind englisch, die Projektdokumente deutsch.
 
 ## Lokal starten
 
