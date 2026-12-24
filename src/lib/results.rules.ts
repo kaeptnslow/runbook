@@ -104,7 +104,8 @@ function validPng(b: Uint8Array): boolean {
     if (!/^[A-Za-z]{4}$/.test(type)) return false
     const next = offset + 12 + length
     if (next > b.length) return false
-    if (type === "IEND") return true
+    // Nothing may follow the end marker; appended data would be a disguised file (EC-7).
+    if (type === "IEND") return next === b.length
     offset = next
   }
   return false

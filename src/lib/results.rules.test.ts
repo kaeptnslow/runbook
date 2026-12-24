@@ -50,6 +50,8 @@ describe("inspectImage (AC-8, AC-9, EC-7)", () => {
     const fake = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new TextEncoder().encode("<script>alert(1)</script>".repeat(3))])
     expect(inspectImage(fake)).toEqual({ ok: false, error: IMAGE_MESSAGES.damaged })
     expect(inspectImage(jpeg().slice(0, -2))).toEqual({ ok: false, error: IMAGE_MESSAGES.damaged })
+    const appended = new Uint8Array([...png(), ...new TextEncoder().encode("<html><script>alert(1)</script>")])
+    expect(inspectImage(appended)).toEqual({ ok: false, error: IMAGE_MESSAGES.damaged })
     const w = webp()
     expect(inspectImage(w.slice(0, w.length - 4))).toEqual({ ok: false, error: IMAGE_MESSAGES.damaged })
   })

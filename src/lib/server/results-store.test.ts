@@ -120,6 +120,15 @@ describe("comments (AC-5, EC-4)", () => {
     expect(ok(results.updateComment(db, r.id, "mine", 2)).comment).toBe("mine")
   })
 
+  it("keeps the comments of earlier ratings unchanged (data model, rule 1)", () => {
+    const c = newCase()
+    const first = rate(c.id, "failed")
+    ok(results.updateComment(db, first.id, "Broken", 1))
+    rate(c.id, "passed")
+    expect(results.updateComment(db, first.id, "rewritten", 2)).toMatchObject({ ok: false, status: 409, code: "superseded" })
+    expect(ok(results.caseHistory(db, c.id))[1].comment).toBe("Broken")
+  })
+
   it("refuses comments on open entries and in completed milestones (AC-19)", () => {
     const c = newCase()
     const r = rate(c.id, "failed")

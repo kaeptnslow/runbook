@@ -25,6 +25,7 @@ export const RESULT_MESSAGES = {
   resultGone: "This result no longer exists",
   screenshotGone: "This image no longer exists",
   notRated: "Rate the case before adding a comment or an image",
+  notCurrent: "This result is no longer the current one. Its comment can no longer be changed.",
   superseded: "This case was rated again in another window, so Undo is no longer possible.",
   staleComment: "This comment was changed in another window.",
 } as const
@@ -216,6 +217,10 @@ export function updateComment(
     if (!writable.ok) return writable
     const row = writable.value
     if (row.comment === comment) return { ok: true, value: viewOf(db, resultId) }
+    // Earlier ratings stay as they were (data model, rule 1); only images may still arrive (EC-8).
+    if (latestRow(db, row.case_id)?.id !== row.id) {
+      return { ok: false, status: 409, code: "superseded", error: RESULT_MESSAGES.notCurrent } as const
+    }
     if (row.comment_revision !== expectedRevision) {
       return {
         ok: false,
