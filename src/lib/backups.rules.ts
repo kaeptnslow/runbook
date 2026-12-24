@@ -38,7 +38,7 @@ export const MESSAGES = {
 } as const
 
 const NAME = /^runbook-backup-(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})\.(\d{3})Z-(daily|manual|pre-restore)\.sqlite$/
-const PARTIAL = /^runbook-backup-.+\.sqlite\.partial$/
+const PARTIAL = /^runbook-backup-.+\.sqlite\.partial(-journal)?$/
 
 export type ParsedName = { name: string; kind: BackupKind; createdAt: Date }
 

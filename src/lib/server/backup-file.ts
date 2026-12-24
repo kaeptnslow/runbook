@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import type { BackupKind } from "../backups.rules"
-import { openDatabase, SCHEMA_VERSION, type Database } from "./database"
+import { expectedColumns, openDatabase, SCHEMA_VERSION, type Database } from "./database"
 import { isScreenshotToken } from "./screenshot-files"
 
 /**
@@ -175,6 +175,18 @@ function snapshot(db: Database, target: string) {
   }
 }
 
+/** Every table and column of that database version is there (EC-1). */
+function hasExpectedStructure(db: DatabaseSync, schema: number): boolean {
+  for (const [table, columns] of expectedColumns(schema)) {
+    if (!hasTable(db, table)) return false
+    const present = new Set(
+      (db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[]).map((c) => String(c.name)),
+    )
+    for (const column of columns) if (!present.has(column)) return false
+  }
+  return true
+}
+
 function readMeta(db: DatabaseSync): BackupMeta | null {
   if (!hasTable(db, "backup_meta") || !hasTable(db, "backup_images")) return null
   const rows = db.prepare("SELECT key, value FROM backup_meta").all() as { key: string; value: string }[]
@@ -215,7 +227,7 @@ export function inspectBackupFile(path: string, depth: "quick" | "full"): Inspec
     if (!meta) return { usable: false, reason: UNUSABLE.notBackup }
     if (meta.format > BACKUP_FORMAT) return { usable: false, reason: UNUSABLE.newerFormat }
     if (meta.schema > SCHEMA_VERSION) return { usable: false, reason: UNUSABLE.newerSchema(meta.schema) }
-    if (meta.schema < 1 || !hasTable(db, "projects")) return { usable: false, reason: UNUSABLE.damaged }
+    if (meta.schema < 1 || !hasExpectedStructure(db, meta.schema)) return { usable: false, reason: UNUSABLE.damaged }
     if (depth === "quick") return { usable: true, meta, counts: meta.counts }
 
     const images = db.prepare("SELECT token, length(bytes) AS size FROM backup_images").all() as {

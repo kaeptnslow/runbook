@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { accessSync, constants, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   backupName,
@@ -79,8 +79,10 @@ function writeLastFailure(ctx: BackupContext, failure: BackupFailure | null) {
 // The folder
 
 function ownFiles(ctx: BackupContext): ParsedName[] {
-  return readdirSync(ctx.backupDir)
-    .map(parseBackupName)
+  // Only regular files: a folder that happens to carry a backup name is not ours to touch (EC-7).
+  return readdirSync(ctx.backupDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => parseBackupName(entry.name))
     .filter((b): b is ParsedName => b !== null)
 }
 
@@ -138,14 +140,16 @@ const hasProjects = (db: Database) =>
 // Backing up
 
 /** Writes one backup and cleans up; the caller holds the operation lock. */
-async function writeBackup(ctx: BackupContext, kind: BackupKind): Promise<BackupEntry> {
+async function writeBackup(ctx: BackupContext, kind: BackupKind, keep?: string): Promise<BackupEntry> {
   const createdAt = ctx.now()
   const release = holdImages()
   try {
     if (!ctx.backupDirConfigured) mkdirSync(ctx.backupDir, { recursive: true })
+    // Names the real reason (missing vs. not writable) before SQLite reports both alike (EC-5).
+    accessSync(ctx.backupDir, constants.W_OK)
     // Leftovers of an interrupted backup of ours (EC-5); foreign files stay (EC-7).
-    for (const name of readdirSync(ctx.backupDir)) {
-      if (isPartialName(name)) rmSync(join(ctx.backupDir, name), { force: true })
+    for (const entry of readdirSync(ctx.backupDir, { withFileTypes: true })) {
+      if (entry.isFile() && isPartialName(entry.name)) rmSync(join(ctx.backupDir, entry.name), { force: true })
     }
     const name = backupName(kind, createdAt)
     const target = join(ctx.backupDir, name)
@@ -157,7 +161,7 @@ async function writeBackup(ctx: BackupContext, kind: BackupKind): Promise<Backup
       createdAt,
     })
     writeLastFailure(ctx, null)
-    cleanUp(ctx)
+    cleanUp(ctx, keep)
     return {
       name,
       kind,
@@ -181,8 +185,10 @@ async function writeBackup(ctx: BackupContext, kind: BackupKind): Promise<Backup
 }
 
 /** AC-5, AC-6: only our own files are ever deleted (EC-7). */
-function cleanUp(ctx: BackupContext) {
+function cleanUp(ctx: BackupContext, keep?: string) {
   for (const name of namesToDelete(ownFiles(ctx))) {
+    // The backup about to be restored must survive the safety backup's clean-up (AC-14, AC-16).
+    if (name === keep) continue
     rmSync(join(ctx.backupDir, name), { force: true })
     quickCache.delete(join(ctx.backupDir, name))
   }
@@ -278,7 +284,7 @@ export async function restore(
 
     let safety: BackupEntry
     try {
-      safety = await writeBackup(ctx, "pre-restore")
+      safety = await writeBackup(ctx, "pre-restore", found.parsed.name)
     } catch (error) {
       return {
         ok: false,

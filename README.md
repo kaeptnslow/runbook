@@ -53,6 +53,16 @@ npm run dev
 
 Danach ist die Anwendung unter <http://localhost:3000> erreichbar.
 
+## Einstellungen bei der Installation
+
+| Umgebungsvariable | Zweck | Ohne Angabe |
+|---|---|---|
+| `RUNBOOK_DATA_DIR` | Ordner für Datenbank und Screenshots, im Container als dauerhaftes Laufwerk einbinden | `data/` im Projektordner |
+| `RUNBOOK_BACKUP_DIR` | Ordner für die Sicherungen, am besten auf einem anderen Datenträger | `backups/` im Datenordner, schützt nicht bei einem Ausfall dieses Datenträgers |
+| `RUNBOOK_ALLOWED_HOSTS` | Weitere Hostnamen, unter denen Runbook erreichbar ist, durch Kommas getrennt | nur lokale Namen und IP-Adressen |
+
+Runbook sichert jede Nacht um 03:00 Uhr Serverzeit und holt eine ausgefallene Sicherung beim Start nach. Wiederhergestellt wird auf der Seite „Backups“. Für einen Umzug genügt es, eine Sicherungsdatei in den Sicherungsordner des neuen Servers zu legen.
+
 ## Prüfungen
 
 | Befehl | Zweck |

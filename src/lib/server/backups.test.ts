@@ -361,6 +361,49 @@ describe("restoring", () => {
   })
 })
 
+describe("QA findings", () => {
+  it("never deletes the backup being restored while cleaning up for the safety backup (AC-14, AC-16)", async () => {
+    seed()
+    expect((await backups.backUp(ctx, "manual")).ok).toBe(true)
+    // 5 pre-restore backups exist; the oldest one is chosen.
+    for (let i = 0; i < 5; i++) {
+      clock = new Date(clock.getTime() + 60_000)
+      ok(await backups.restore(ctx, own().find((n) => n.includes("manual"))!) as store.Result<unknown>)
+    }
+    const oldest = own().filter((n) => n.includes("pre-restore"))[0]
+    clock = new Date(clock.getTime() + 60_000)
+    expect(await backups.restore(ctx, oldest)).toMatchObject({ ok: true })
+  })
+
+  it("rejects a backup whose tables do not match its version (EC-1)", async () => {
+    mkdirSync(backupDir, { recursive: true })
+    const name = backupName("manual", new Date(Date.UTC(2026, 0, 6)))
+    const fake = new DatabaseSync(join(backupDir, name))
+    fake.exec(`CREATE TABLE projects (x); CREATE TABLE backup_meta (key TEXT, value TEXT); CREATE TABLE backup_images (token TEXT, bytes BLOB);
+      INSERT INTO backup_meta VALUES ('format','1'),('schema','4'),('createdAt','2026-01-06T00:00:00.000Z'),('kind','manual'),('projects','0'),('cases','0'),('images','0'),('imageBytes','0');`)
+    fake.close()
+    expect(inspectBackupFile(join(backupDir, name), "full")).toEqual({ usable: false, reason: UNUSABLE.damaged })
+    expect(backups.listBackups(ctx).backups[0]).toMatchObject({ usable: false })
+  })
+
+  it("ignores folders that carry a backup name (EC-7)", async () => {
+    seed()
+    for (let i = 0; i < 6; i++) mkdirSync(join(backupDir, backupName("manual", new Date(Date.UTC(2026, 0, 1 + i)))), { recursive: true })
+    expect((await backups.backUp(ctx, "manual")).ok).toBe(true)
+    expect(backups.listBackups(ctx).backups).toHaveLength(1)
+    expect(readdirSync(backupDir)).toHaveLength(7)
+  })
+
+  it("removes our own journal leftovers of an interrupted backup (EC-5)", async () => {
+    seed()
+    mkdirSync(backupDir, { recursive: true })
+    const left = `${backupName("manual", new Date(Date.UTC(2026, 0, 1)))}.partial-journal`
+    writeFileSync(join(backupDir, left), "x")
+    expect((await backups.backUp(ctx, "manual")).ok).toBe(true)
+    expect(existsSync(join(backupDir, left))).toBe(false)
+  })
+})
+
 describe("interrupted restore (EC-2)", () => {
   it("completes a committed swap and discards an uncommitted one", async () => {
     seed()
