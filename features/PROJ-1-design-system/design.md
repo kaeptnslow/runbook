@@ -72,3 +72,17 @@ Nein. Alles läuft im Browser, gespeichert wird nur die Wahl des Farbschemas im 
 - **Prüfungen als Tests** | **Alternative:** eigener Befehl neben Lint | **Abwägung:** Über `npm test` laufen sie automatisch in jedem Prüflauf mit, ohne den Ablauf zu ändern. (2026-12-24)
 - **Angezeigte Farbwerte aus der Seite lesen** | **Alternative:** Werte in der Übersicht nochmals eintragen | **Abwägung:** Eine zweite Kopie würde die Regel „eine Quelle" brechen und könnte veralten. (2026-12-24)
 - **Start-Test angepasst** | Der bestehende Test der Startseite verbietet Links; die Spec verlangt den Link „Design System" (AC-8), der Test erlaubt künftig genau diesen internen Link. (2026-12-24)
+
+## Umsetzung
+- **Zentrale Datei:** `src/app/globals.css` enthält alle Farb-, Radius- und Schriftwerte für Hell (`:root, .light`) und Dunkel (`.dark`), dazu die Statusfarben `passed`, `failed`, `skipped`, `open` jeweils mit `-surface`. Alle Radius-Stufen zeigen auf `--radius` (6 px).
+- **Schriften:** `src/app/fonts/` (Inter und JetBrains Mono, lateinischer Zeichensatz, Lizenz OFL beiliegend), eingebunden über `next/font/local` mit `display: swap`.
+- **Farbschema:** `src/lib/theme.ts` (Regeln und Startskript), `src/lib/theme-store.ts` (Wahl im Speicher und im Browser), `src/components/theme-toggle.tsx`, `src/components/theme-sync.tsx` (folgt dem Gerät auf jeder Seite).
+- **Gemeinsame Bausteine:** `src/components/status-badge.tsx`, `progress-bar.tsx`, `case-row.tsx`, `list-states.tsx`, `theme-scope.tsx`, `portal-container.tsx`.
+- **Übersicht:** `src/app/design-system/page.tsx` mit `src/features/design-system/` (Beispieldaten, Anzeige der tatsächlichen Werte).
+- **Prüfungen:** `src/test/design-checks.ts` und `src/test/design-system.checks.test.ts` laufen mit `npm test`.
+
+### Abweichungen und Ergänzungen
+- **shadcn/ui-Bausteine angepasst:** Die Bausteine unter `src/components/ui/` wurden an das Design System angepasst (44 px am Handy, durchgehend blauer Fokusrahmen, Löschen-Knopf in `destructive`, keine festen Farben, Aufklappteile öffnen im Bereich ihres Farbschemas). Ohne diese Anpassung wären AC-2, AC-15 und AC-16 nicht erfüllbar.
+- **Fortschrittsbalken:** Die Breite der Abschnitte folgt den Zahlen und wird deshalb als Stilwert am Element gesetzt; eine feste Klasse kann beliebige Anteile nicht abbilden.
+- **Testumgebung:** `src/test/setup.ts` stellt einen Browser-Speicher bereit, wenn die Node-Version den von jsdom überdeckt.
+- **Zahlen im Fortschritt:** Der Text nennt immer alle vier Zahlen, auch wenn eine davon 0 ist.
