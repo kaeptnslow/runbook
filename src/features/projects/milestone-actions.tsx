@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { sendJson } from "./api-client"
+import { sendJson, type FailingRunInfo } from "./api-client"
 import { CompleteDialog, DeleteMilestoneDialog } from "./milestone-dialogs"
 import { NameDialog } from "./name-dialog"
 import { FormError } from "./form-error"
@@ -26,6 +26,9 @@ export type MilestoneActionData = {
   open: number
   failed: number
 }
+
+/** What the question before completing showed (PROJ-2 AC-9, PROJ-6 AC-13, EC-6). */
+type CompleteExpected = { open: number; failed: number; failedRuns: number; runsStamp: string }
 
 export const READ_ONLY_HINT = "This milestone is completed. Reopen it to make changes."
 export const DELETE_HINT = "This milestone is completed. Reopen it before deleting it."
@@ -47,7 +50,13 @@ export function MilestoneActions({
   const [renameOpen, setRenameOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
-  const [completeCounts, setCompleteCounts] = useState({ open: 0, failed: 0 })
+  const [completeCounts, setCompleteCounts] = useState<CompleteExpected>({
+    open: 0,
+    failed: 0,
+    failedRuns: 0,
+    runsStamp: "0:0",
+  })
+  const [completeRuns, setCompleteRuns] = useState<FailingRunInfo[]>([])
   const [completeNotice, setCompleteNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<{ message: string; retry: boolean } | null>(null)
@@ -57,7 +66,7 @@ export function MilestoneActions({
   const completed = milestone.status === "completed"
   const name = milestone.name
 
-  async function complete(expected?: { open: number; failed: number }) {
+  async function complete(expected?: CompleteExpected) {
     if (pending) return
     setPending(true)
     setFailure(null)
@@ -77,9 +86,14 @@ export function MilestoneActions({
       setCompleteCounts({
         open: result.body.counts.open ?? 0,
         failed: result.body.counts.failed ?? 0,
+        failedRuns: result.body.counts.failedRuns ?? 0,
+        runsStamp: result.body.runsStamp ?? "0:0",
       })
+      setCompleteRuns(result.body.failingRuns ?? [])
       setCompleteNotice(expected ? result.body.error : null)
       setCompleteOpen(true)
+      // The page behind the question shows the new state too (PROJ-6 EC-6).
+      if (expected) router.refresh()
       return
     }
     const message = result.kind === "failed" ? result.message : result.body.error
@@ -135,6 +149,7 @@ export function MilestoneActions({
       <CompleteDialog
         milestoneName={name}
         counts={completeCounts}
+        failingRuns={completeRuns}
         notice={completeNotice}
         open={completeOpen}
         onOpenChange={(next) => {

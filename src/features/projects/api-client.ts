@@ -10,7 +10,13 @@ export type ApiError = {
   current?: unknown
   /** "conflict": cases whose key already exists in the target (PROJ-3 AC-18). */
   cases?: { id: number; title: string; key: string }[]
+  /** "confirm" when completing: names whose newest automated run failed (PROJ-6 AC-13). */
+  failingRuns?: FailingRunInfo[]
+  /** "confirm" when completing: marker of the runs shown (PROJ-6 EC-6). */
+  runsStamp?: string
 }
+
+export type FailingRunInfo = { name: string; outcome: "failed" | "aborted"; failed: number }
 
 export type ApiResult<T> =
   | { kind: "ok"; data: T }

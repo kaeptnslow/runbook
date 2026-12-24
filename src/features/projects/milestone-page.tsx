@@ -1,28 +1,32 @@
 import { InfoIcon } from "lucide-react"
-import { EmptyState } from "@/components/list-states"
 import { PageHeader } from "@/components/page-header"
 import { ProgressBar } from "@/components/progress-bar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { MilestoneWithContent, Project } from "@/lib/server/store"
 import type { CaseView } from "@/lib/cases.rules"
+import type { LatestRunView } from "@/lib/runs.rules"
+import { RunsTab } from "@/features/runs/runs-tab"
 import { CaseList } from "@/features/cases/case-list"
 import { MilestoneActions } from "./milestone-actions"
 import { MilestoneStatusBadge } from "./milestone-status"
 import { actionData, progressCounts, projectHref } from "./view"
 
-/** Project, name, state and the tabs "Manual" and "Automated" (AC-19). */
+/** Project, name, state and the tabs "Manual" and "Automated" (AC-19, PROJ-6 AC-11). */
 export function MilestonePage({
   milestone,
   project,
   cases,
   moveTargets,
+  runs,
 }: {
   milestone: MilestoneWithContent
   project: Project
   cases: CaseView[]
   moveTargets: { id: number; name: string }[]
+  runs: LatestRunView[]
 }) {
   const completed = milestone.status === "completed"
+  const failedRuns = milestone.content.failedRuns
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
       <PageHeader
@@ -57,7 +61,10 @@ export function MilestonePage({
       <Tabs defaultValue="manual">
         <TabsList>
           <TabsTrigger value="manual">Manual</TabsTrigger>
-          <TabsTrigger value="automated">Automated</TabsTrigger>
+          <TabsTrigger value="automated">
+            Automated
+            {failedRuns > 0 && <span className="text-failed">{` · ${failedRuns} failed`}</span>}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="manual">
           <CaseList
@@ -68,7 +75,12 @@ export function MilestonePage({
           />
         </TabsContent>
         <TabsContent value="automated">
-          <EmptyState message="No automated runs yet. Runs sent by your project will appear here." />
+          <RunsTab
+            milestoneId={milestone.id}
+            projectHref={projectHref(project.id)}
+            completed={completed}
+            runs={runs}
+          />
         </TabsContent>
       </Tabs>
     </div>

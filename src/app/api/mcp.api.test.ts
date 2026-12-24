@@ -173,7 +173,7 @@ describe("AC-4 to AC-6: milestones", () => {
     await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: [{ key: "x", title: "X" }] })
     const stale = await call("complete_milestone", { projectId: P, milestone: "v1.0", confirm: first.data.confirmation })
     expect(stale.isError).toBe(true)
-    expect(stale.data.counts).toEqual({ open: 2, failed: 0 })
+    expect(stale.data.counts).toEqual({ open: 2, failed: 0, failedRuns: 0 })
     expect(store.getMilestone(db, P, m1)!.status).toBe("open")
     const done = await call("complete_milestone", { projectId: P, milestone: "v1.0", confirm: stale.data.confirmation })
     expect(done.data.completed).toBe(true)

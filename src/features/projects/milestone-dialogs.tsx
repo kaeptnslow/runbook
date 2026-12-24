@@ -10,16 +10,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { sendJson } from "./api-client"
+import { sendJson, type FailingRunInfo } from "./api-client"
+import { RunOutcomeBadge } from "@/features/runs/run-outcome"
 import { FormError } from "./form-error"
 import { count } from "./plural"
 
 type Failure = { message: string; retry: boolean }
 
-/** AC-9: asks only when open or failed cases exist; EC-4: shows new numbers if they changed. */
+/**
+ * AC-9: asks only when open or failed cases or failed automated runs exist (PROJ-6 AC-13);
+ * EC-4, PROJ-6 EC-6: shows the new state if it changed.
+ */
 export function CompleteDialog({
   milestoneName,
   counts,
+  failingRuns = [],
   notice,
   open,
   onOpenChange,
@@ -29,6 +34,7 @@ export function CompleteDialog({
 }: {
   milestoneName: string
   counts: { open: number; failed: number }
+  failingRuns?: FailingRunInfo[]
   notice: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -36,16 +42,39 @@ export function CompleteDialog({
   pending: boolean
   failure: Failure | null
 }) {
+  const casesPending = counts.open + counts.failed > 0
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Complete “{milestoneName}”?</DialogTitle>
           <DialogDescription>
-            {count(counts.open, "case")} still open and {count(counts.failed, "case")} failed.
+            {casesPending && (
+              <>
+                {count(counts.open, "case")} still open and {count(counts.failed, "case")} failed.{" "}
+              </>
+            )}
+            {failingRuns.length > 0 && (
+              <>
+                The newest automated run failed for {count(failingRuns.length, "name")}.{" "}
+              </>
+            )}
             After completing, the milestone is read-only until you reopen it.
           </DialogDescription>
         </DialogHeader>
+        {failingRuns.length > 0 && (
+          <ul aria-label="Failed automated runs" className="flex flex-col gap-1 text-sm">
+            {failingRuns.map((run) => (
+              <li key={run.name} className="flex flex-wrap items-center gap-2">
+                <RunOutcomeBadge outcome={run.outcome} />
+                <span className="font-medium [overflow-wrap:anywhere]">{run.name}</span>
+                {run.outcome === "failed" && (
+                  <span className="text-muted-foreground">{count(run.failed, "failed test")}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {notice && <p className="text-sm font-medium">{notice}</p>}
         <FormError
           message={failure?.message ?? null}

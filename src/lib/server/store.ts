@@ -1,7 +1,15 @@
 import { nameKey } from "../names.rules"
 import type { FieldErrors } from "../projects.schema"
 import { transaction, type Database } from "./database"
-import { contentOfMilestone, contentOfMilestones, type MilestoneContent } from "./milestone-content"
+import {
+  EMPTY_RUNS_STAMP,
+  contentOfMilestone,
+  contentOfMilestones,
+  failingRuns,
+  runsStamp,
+  type FailingRun,
+  type MilestoneContent,
+} from "./milestone-content"
 
 /** Data access and rules for projects and milestones. Every rule is enforced here (AC-10, AC-21). */
 
@@ -32,7 +40,17 @@ export type Failure =
   | { ok: false; status: 404; error: string }
   | { ok: false; status: 409; error: string; code: "duplicate"; fieldErrors: FieldErrors }
   | { ok: false; status: 409; error: string; code: "completed" }
-  | { ok: false; status: 409; error: string; code: "confirm"; counts: Record<string, number> }
+  | {
+      ok: false
+      status: 409
+      error: string
+      code: "confirm"
+      counts: Record<string, number>
+      /** Completing: names whose newest automated run failed (PROJ-6 AC-13). */
+      failingRuns?: FailingRun[]
+      /** Completing: marker of the runs the question showed (PROJ-6 EC-6). */
+      runsStamp?: string
+    }
   | { ok: false; status: 409; error: string; code: "stale"; current: unknown }
   | {
       ok: false
@@ -53,7 +71,8 @@ export const MESSAGES = {
   milestoneNotFound: "Milestone not found",
   completed: "This milestone is completed. Reopen it to make changes.",
   countsChanged: "The content has changed since you opened this dialog. Check the new numbers.",
-  confirmComplete: "This milestone still has open or failed cases. Confirm to complete it.",
+  confirmComplete:
+    "This milestone still has open or failed cases or failed automated runs. Confirm to complete it.",
   confirmId: "Type the project ID exactly to delete the project",
 } as const
 
@@ -322,25 +341,46 @@ export function renameMilestone(db: Database, milestoneId: number, name: string)
   })
 }
 
-/** Completes directly without open/failed cases, otherwise only with matching numbers (AC-9, EC-4). */
+/** What the question before completing showed; it has to be current to complete (EC-4, PROJ-6 EC-6). */
+export type CompleteExpectation = {
+  open: number
+  failed: number
+  failedRuns?: number
+  runsStamp?: string
+}
+
+/**
+ * Completes directly without open/failed cases and failed automated runs, otherwise only with
+ * the numbers and the runs marker the question showed (AC-9, EC-4, PROJ-6 AC-13, EC-6).
+ */
 export function completeMilestone(
   db: Database,
   milestoneId: number,
-  expected?: { open: number; failed: number },
+  expected?: CompleteExpectation,
 ): Result<Milestone> {
   return transaction(db, () => {
     const row = getMilestoneRow(db, milestoneId)
     if (!row) return milestoneNotFound()
     if (row.status === "completed") return { ok: true, value: toMilestone(row) }
-    const { open, failed } = contentOfMilestone(db, milestoneId)
-    const needsConfirmation = open + failed > 0
-    if (needsConfirmation && (expected?.open !== open || expected?.failed !== failed)) {
+    const { open, failed, failedRuns } = contentOfMilestone(db, milestoneId)
+    const stamp = runsStamp(db, milestoneId)
+    const needsConfirmation = open + failed + failedRuns > 0
+    const matches =
+      expected?.open === open &&
+      expected.failed === failed &&
+      (expected.failedRuns ?? 0) === failedRuns &&
+      (expected.runsStamp ?? EMPTY_RUNS_STAMP) === stamp
+    // A confirmation that no longer matches never completes, even if nothing needs confirming
+    // any more: the question shows the new state first (EC-4, PROJ-6 EC-6).
+    if ((needsConfirmation || expected !== undefined) && !matches) {
       return {
         ok: false,
         status: 409,
         code: "confirm",
         error: expected ? MESSAGES.countsChanged : MESSAGES.confirmComplete,
-        counts: { open, failed },
+        counts: { open, failed, failedRuns },
+        failingRuns: failingRuns(db, milestoneId),
+        runsStamp: stamp,
       }
     }
     db.prepare("UPDATE milestones SET status = 'completed', completed_at = ? WHERE id = ?").run(

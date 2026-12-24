@@ -16,6 +16,8 @@ import {
 import { inspectImage } from "../results.rules"
 import type { Database } from "./database"
 import * as mcp from "./mcp-store"
+import * as runs from "./mcp-runs"
+import { deleteRunSchema, getRunSchema, listRunsSchema, recordRunSchema } from "../runs.schema"
 import type { ScreenshotFiles } from "./screenshot-files"
 
 /**
@@ -27,7 +29,7 @@ import type { ScreenshotFiles } from "./screenshot-files"
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const
 export const SERVER_INFO = { name: "runbook", title: "Runbook", version: "0.1.0" } as const
 
-const INSTRUCTIONS = `Runbook stores the manual test cases and tasks of software projects per milestone. Every tool needs the project's ID (projectId), shown under “Connect” on the project page in Runbook. Milestones are named, e.g. “v1.4”. Cases are identified by their key, unique within a milestone. Typical flow: list_milestones → upsert_cases → later list_cases with status “failed” → get_case for instructions, comment and images → fix → set_case_status “open” with a note what to retest (send the version you read). Deleting and completing with open or failed cases work in two steps: the first call only returns a preview and a confirmation value.`
+const INSTRUCTIONS = `Runbook stores the manual test cases and tasks of software projects per milestone. Every tool needs the project's ID (projectId), shown under “Connect” on the project page in Runbook. Milestones are named, e.g. “v1.4”. Cases are identified by their key, unique within a milestone. Typical flow: list_milestones → upsert_cases → later list_cases with status “failed” → get_case for instructions, comment and images → fix → set_case_status “open” with a note what to retest (send the version you read). Automated test runs: record_run after each run (name, key, numbers, one failure entry with message per failed test); list_runs and get_run to read them. Deleting and completing with open or failed cases or failed automated runs work in two steps: the first call only returns a preview and a confirmation value.`
 
 type ToolContext = { db: Database; files: ScreenshotFiles; afterDelete: () => void }
 
@@ -83,7 +85,7 @@ export const TOOLS: readonly Tool[] = [
     name: "complete_milestone",
     title: "Complete milestone",
     description:
-      "Completes a milestone; it becomes read-only. Without open or failed cases it is completed directly. Otherwise the first call names both numbers and returns a confirmation value; call again with confirm to complete.",
+      "Completes a milestone; it becomes read-only. Without open or failed cases and without failed automated runs it is completed directly. Otherwise the first call names the numbers and the failed runs and returns a confirmation value; call again with confirm to complete.",
     schema: confirmMilestoneSchema,
     readOnly: false,
     idempotent: true,
@@ -166,6 +168,43 @@ export const TOOLS: readonly Tool[] = [
     readOnly: false,
     destructive: true,
     run: (input, ctx) => mcp.deleteCases(ctx.db, input, ctx.afterDelete),
+  }),
+  tool({
+    name: "record_run",
+    title: "Record automated run",
+    description:
+      "Records the result of an automated test run in an open milestone. Needs name, key and the numbers passed, failed and skipped; each failed test needs one entry in failures with name and message (with more than 100 failures, 100 are enough). An aborted run (aborted: true) needs abortMessage. The same key with the same name replaces that run completely; with another name it is refused. Manual cases are never changed.",
+    schema: recordRunSchema,
+    readOnly: false,
+    idempotent: true,
+    run: (input, { db }) => runs.recordRunOf(db, input),
+  }),
+  tool({
+    name: "list_runs",
+    title: "List automated runs",
+    description:
+      "Lists the newest automated run per name of a milestone (failed first, then alphabetical) with result, numbers, time, duration and version. Optionally only one name, with older runs (includeHistory) and single tests with messages (includeDetails). Long lists come in pages: use nextOffset while hasMore is true.",
+    schema: listRunsSchema,
+    readOnly: true,
+    run: (input, { db }) => runs.listRunsOf(db, input),
+  }),
+  tool({
+    name: "get_run",
+    title: "Get automated run",
+    description: "Returns one automated run by key with all failures and their messages and the listed passed and skipped tests.",
+    schema: getRunSchema,
+    readOnly: true,
+    run: (input, { db }) => runs.getRunOf(db, input),
+  }),
+  tool({
+    name: "delete_run",
+    title: "Delete automated run",
+    description:
+      "Permanently deletes an automated run by key, with all its details, in an open milestone. The first call only returns a preview and a confirmation value; call again with confirm to delete.",
+    schema: deleteRunSchema,
+    readOnly: false,
+    destructive: true,
+    run: (input, { db }) => runs.deleteRunOf(db, input),
   }),
 ]
 
