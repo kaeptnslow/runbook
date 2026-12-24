@@ -75,3 +75,11 @@ Ja, weil Läufe in der Datenbank gespeichert, per MCP eingetragen und gelesen we
 - **Abschluss:** `store.completeMilestone` und `mcp-store.completeMilestone` berücksichtigen fehlgeschlagene Läufe und den Stand.
 - **Oberfläche:** `src/features/runs/` (Liste, Zeile, Einzelheiten, Verlauf, Löschen), Reiter in `milestone-page.tsx`, Rückfrage in `milestone-dialogs.tsx`.
 - **Endpunkte Oberfläche:** `GET /api/milestones/[id]/runs?name=…` (Verlauf), `DELETE /api/runs/[runId]`.
+
+### Abweichungen und Ergänzungen
+- **MCP-Felder von `record_run`:** `name`, `key`, `passed`, `failed`, `skipped`, `aborted`, `abortMessage`, `ranAt`, `durationSeconds`, `version`, `logUrl`, `failures[{name, message}]`, `passedTests[{name, message?}]`, `skippedTests[{name, message?}]`. Bei einem abgebrochenen Lauf sind die Zahlen freiwillig (Vorgabe 0).
+- **Ergebnis in MCP-Antworten:** `passed`, `failed` oder `did-not-finish`, dazu `resultLabel` wie in der Oberfläche.
+- **Abschluss per MCP:** `counts` enthält zusätzlich `failedRuns`, die Antwort eine Liste `failedRuns` mit Name, Ergebnis und Zahl der Fehler. `list_milestones` nennt je Meilenstein `runs` und `failedRuns`.
+- **Abschluss in der Oberfläche:** Die Rückfrage nennt die Fallzahlen nur, wenn Fälle offen oder fehlgeschlagen sind, und listet darunter die fehlgeschlagenen Läufe. Die Bestätigung schickt zusätzlich `failedRuns` und den Stand der Läufe (`runsStamp`).
+- **Verlauf:** Der Knopf „History" zeigt die Zahl älterer Läufe und ist ohne ältere Läufe deaktiviert. Ältere Läufe lassen sich dort einzeln aufklappen und löschen.
+- **Zeilen bleiben über den Namen aufgeklappt:** Kommt ein neuer Lauf desselben Namens, bleibt die Zeile nach dem Neuladen offen.
