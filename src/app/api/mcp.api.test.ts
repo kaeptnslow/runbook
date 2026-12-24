@@ -495,3 +495,44 @@ describe("QA findings", () => {
   })
 })
 
+
+describe("Issue #18: MCP follow-ups from the PROJ-5 acceptance", () => {
+  it("AC-7: names the limit of 100 cases and says only once that nothing was saved", async () => {
+    const many = Array.from({ length: 101 }, (_, i) => ({ key: `k${i}`, title: `T${i}` }))
+    const over = await call("upsert_cases", { projectId: P, milestone: "v1.0", cases: many })
+    expect(over.isError).toBe(true)
+    expect(over.data.error).toMatch(/100/)
+    expect(over.data.error.match(/Nothing was (saved|changed)/g)).toHaveLength(1)
+    expect(cases.listCases(db, m1)).toHaveLength(0)
+  })
+
+  it("AC-5: renaming to a name in use adds “Nothing was changed.”", async () => {
+    ok(store.createMilestone(db, P, "v2"))
+    const r = await call("rename_milestone", { projectId: P, milestone: "v2", newName: "V1.0" })
+    expect(r.isError).toBe(true)
+    expect(r.data.error).toBe("A milestone with this name already exists in this project. Nothing was changed.")
+    expect(store.getProject(db, P)!.openMilestones.map((m) => m.name).sort()).toEqual(["v1.0", "v2"])
+  })
+
+  it("EC-1: creating an existing open milestone again succeeds and changes nothing", async () => {
+    const first = await call("create_milestone", { projectId: P, name: "v1.1" })
+    expect(first.data).toMatchObject({ created: true, milestone: { name: "v1.1" } })
+    const again = await call("create_milestone", { projectId: P, name: " v1.1 " })
+    expect(again.isError).toBeFalsy()
+    expect(again.data).toMatchObject({ created: false, alreadyExists: true, milestone: { name: "v1.1", status: "open" } })
+    expect(again.data.message).toMatch(/already (existed|exists).*Nothing was changed\./)
+    expect(store.getProject(db, P)!.openMilestones.map((m) => m.name).sort()).toEqual(["v1.0", "v1.1"])
+  })
+
+  it("EC-1: still refuses a completed milestone or a name that differs only in case", async () => {
+    const caseOnly = await call("create_milestone", { projectId: P, name: "V1.0" })
+    expect(caseOnly.isError).toBe(true)
+    expect(caseOnly.data.error).toMatch(/already exists.*Nothing was changed\./)
+    ok(store.createMilestone(db, P, "old"))
+    await call("complete_milestone", { projectId: P, milestone: "old" })
+    const completed = await call("create_milestone", { projectId: P, name: "old" })
+    expect(completed.isError).toBe(true)
+    expect(completed.data.error).toMatch(/already exists.*Nothing was changed\./)
+    expect(store.getProject(db, P)!.openMilestones.map((m) => m.name)).toEqual(["v1.0"])
+  })
+})

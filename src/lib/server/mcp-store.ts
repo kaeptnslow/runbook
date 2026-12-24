@@ -255,8 +255,23 @@ export function createMilestone(db: Database, projectId: string, rawName: string
   if (!checked.ok) return checked.outcome
   const created = createMilestoneRow(db, projectId, checked.name)
   if (!created.ok) {
-    // Also a repeated command (EC-1): there is never a second milestone with this name.
+    // A repeated command (EC-1): there is never a second milestone with this name.
     const existing = findMilestone(db, projectId, checked.name)
+    if (existing.ok) {
+      const row = existing.scope.milestone
+      // Same open milestone, same spelling: the goal is reached, nothing to do.
+      if (row.status === "open" && row.name === checked.name) {
+        return {
+          ok: true,
+          value: {
+            created: false,
+            alreadyExists: true,
+            message: `The open milestone “${row.name}” already existed.${NOTHING_CHANGED}`,
+            milestone: milestoneView(db, row),
+          },
+        }
+      }
+    }
     return fail(
       `${created.error}.${NOTHING_CHANGED}`,
       existing.ok ? { existing: milestoneView(db, existing.scope.milestone) } : undefined,
@@ -278,7 +293,7 @@ export function renameMilestone(
   const checked = checkedName(rawName)
   if (!checked.ok) return checked.outcome
   const renamed = renameMilestoneRow(db, found.scope.milestone.id, checked.name)
-  if (!renamed.ok) return fromFailure(renamed)
+  if (!renamed.ok) return fromFailure({ ...renamed, error: `${renamed.error.replace(/\.$/, "")}.${NOTHING_CHANGED}` })
   return { ok: true, value: { renamed: true, milestone: milestoneView(db, renamed.value) } }
 }
 

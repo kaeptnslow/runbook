@@ -1,4 +1,5 @@
-import { closeSync, fsyncSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { createHash, randomBytes } from "node:crypto"
+import { closeSync, fsyncSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -10,6 +11,12 @@ import { isScreenshotToken } from "./screenshot-files"
  * One backup is one SQLite file (PROJ-7 AC-1): a consistent copy of the database plus the images
  * as content (`backup_images`) and a few facts about it (`backup_meta`). No path from the file is
  * ever used for writing; image names must be screenshot tokens (EC-9).
+ *
+ * Since #18 a backup also carries a checksum over all bytes of the file (`backup_meta` key
+ * `checksum`, value `<nonce>:<sha256>`). It is computed with the 64 hash characters set to "0"
+ * and then written into exactly that place; the length stays the same, so the SQLite structure
+ * is unchanged. Any changed byte, also one inside a value, makes the backup unusable. Backups
+ * of earlier versions have no checksum and keep their previous check.
  */
 
 export const BACKUP_FORMAT = 1
@@ -38,6 +45,95 @@ export const UNUSABLE = {
   badImage: "The backup contains an image with an invalid name and is rejected.",
   missingImage: "The backup is incomplete: at least one image is missing.",
 } as const
+
+/** The `backup_meta` keys of a backup without checksum (before #18). */
+const LEGACY_META_KEYS = ["format", "schema", "createdAt", "kind", "projects", "cases", "images", "imageBytes"]
+const HASH_LENGTH = 64
+const PLACEHOLDER_HASH = "0".repeat(HASH_LENGTH)
+const CHECKSUM_VALUE = /^[0-9a-f]{32}:[0-9a-f]{64}$/
+const CHUNK = 1 << 20
+
+/** Offsets of every occurrence of `needle` in the file, read in pieces. */
+function offsetsOf(path: string, needle: Buffer): number[] {
+  const found: number[] = []
+  const fd = openSync(path, "r")
+  try {
+    const buffer = Buffer.alloc(CHUNK + needle.length)
+    let carry = 0
+    let position = 0
+    for (;;) {
+      const read = readSync(fd, buffer, carry, CHUNK, position)
+      const filled = carry + read
+      const start = position - carry
+      for (let at = buffer.indexOf(needle, 0); at !== -1 && at + needle.length <= filled; at = buffer.indexOf(needle, at + 1)) {
+        found.push(start + at)
+      }
+      if (read === 0) break
+      position += read
+      carry = Math.min(needle.length - 1, filled)
+      buffer.copy(buffer, 0, filled - carry, filled)
+      buffer.fill(0, carry)
+    }
+  } finally {
+    closeSync(fd)
+  }
+  return found
+}
+
+/** SHA-256 of the whole file, with the hash characters at `hashAt` read as "0". */
+function fileHash(path: string, hashAt: number): string {
+  const hash = createHash("sha256")
+  const fd = openSync(path, "r")
+  try {
+    const buffer = Buffer.alloc(CHUNK)
+    for (let position = 0; ; ) {
+      const read = readSync(fd, buffer, 0, CHUNK, position)
+      if (read === 0) break
+      const piece = buffer.subarray(0, read)
+      const from = Math.max(hashAt, position) - position
+      const to = Math.min(hashAt + HASH_LENGTH, position + read) - position
+      if (from < to) piece.fill("0".charCodeAt(0), from, to)
+      hash.update(piece)
+      position += read
+    }
+  } finally {
+    closeSync(fd)
+  }
+  return hash.digest("hex")
+}
+
+/** Where the hash characters of `value` (`<nonce>:<hash>`) lie in the file; exactly one place. */
+function hashOffset(path: string, value: string): number | null {
+  const offsets = offsetsOf(path, Buffer.from(value, "utf8"))
+  return offsets.length === 1 ? offsets[0] + value.length - HASH_LENGTH : null
+}
+
+/** Writes the checksum into the placeholder of a closed backup file (#18). */
+function sealBackupFile(path: string, nonce: string) {
+  const at = hashOffset(path, `${nonce}:${PLACEHOLDER_HASH}`)
+  if (at === null) throw new Error("The checksum of the new backup could not be written.")
+  const digest = fileHash(path, at)
+  const fd = openSync(path, "r+")
+  try {
+    writeSync(fd, Buffer.from(digest, "ascii"), 0, HASH_LENGTH, at)
+    fsyncSync(fd)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * The file still has the checksum it was written with. Without a checksum, only the meta keys of
+ * earlier versions are allowed, so a changed key name cannot hide one (#18).
+ */
+function checksumMatches(db: DatabaseSync, path: string): boolean {
+  const rows = db.prepare("SELECT key, value FROM backup_meta").all() as { key: unknown; value: unknown }[]
+  const checksum = rows.find((r) => r.key === "checksum")
+  if (!checksum) return rows.every((r) => typeof r.key === "string" && LEGACY_META_KEYS.includes(r.key))
+  if (typeof checksum.value !== "string" || !CHECKSUM_VALUE.test(checksum.value)) return false
+  const at = hashOffset(path, checksum.value)
+  return at !== null && fileHash(path, at) === checksum.value.slice(-HASH_LENGTH)
+}
 
 const hasTable = (db: DatabaseSync, name: string) =>
   Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
@@ -133,9 +229,12 @@ export async function writeBackupFile(input: {
     putMeta.run("cases", String(meta.counts.cases))
     putMeta.run("images", String(meta.counts.images))
     putMeta.run("imageBytes", String(meta.imageBytes))
+    const nonce = randomBytes(16).toString("hex")
+    putMeta.run("checksum", `${nonce}:${PLACEHOLDER_HASH}`)
     out.exec("COMMIT")
     out.close()
     out = null
+    sealBackupFile(partial, nonce)
 
     const check = inspectBackupFile(partial, "full")
     if (!check.usable) throw new Error(`The new backup did not pass its check: ${check.reason}`)
@@ -256,6 +355,7 @@ export function inspectBackupFile(path: string, depth: "quick" | "full"): Inspec
     ) {
       return { usable: false, reason: UNUSABLE.damaged }
     }
+    if (!checksumMatches(db, path)) return { usable: false, reason: UNUSABLE.damaged }
     return { usable: true, meta, counts }
   } catch {
     return { usable: false, reason: UNUSABLE.damaged }
