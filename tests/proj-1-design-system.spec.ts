@@ -74,6 +74,38 @@ test.describe("PROJ-1 design system", () => {
     await expect(light.getByText("The ID is in the clipboard")).toBeHidden()
   })
 
+  test("AC-15: every tab stop shows the blue focus ring", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" })
+    await page.goto("/design-system")
+    const missing: string[] = []
+    let stops = 0
+    for (let i = 0; i < 200; i++) {
+      await page.keyboard.press("Tab")
+      await page.waitForTimeout(200) // let focus transitions finish
+      const info = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        const scope = el.closest("[data-theme-scope]") ?? document.documentElement
+        const ring = getComputedStyle(scope).getPropertyValue("--ring").trim().toLowerCase()
+        const hex = (rgb: string) =>
+          "#" + (rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("")
+        const style = getComputedStyle(el)
+        const shadowColors = [...style.boxShadow.matchAll(/rgb\([^)]+\)/g)].map((m) => hex(m[0]))
+        const outline = style.outlineStyle !== "none" && style.outlineWidth !== "0px" ? hex(style.outlineColor) : ""
+        return {
+          tag: el.tagName,
+          name: (el.getAttribute("aria-label") ?? el.textContent ?? "").slice(0, 40),
+          ok: shadowColors.includes(ring) || outline === ring,
+        }
+      })
+      if (info.tag === "BODY") break
+      if (info.tag === "NEXTJS-PORTAL") continue
+      stops++
+      if (!info.ok) missing.push(`${info.tag} ${info.name}`)
+    }
+    expect(stops).toBeGreaterThan(30)
+    expect(missing).toEqual([])
+  })
+
   test("AC-16: no horizontal scrolling at 375 px and 44 px controls", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 })
     for (const path of ["/", "/design-system"]) {

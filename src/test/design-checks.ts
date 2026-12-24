@@ -145,10 +145,18 @@ const PALETTE =
 const UTILITY =
   "bg|text|border|border-[trblxyse]|ring|ring-offset|outline|fill|stroke|from|via|to|shadow|decoration|accent|caret|divide|placeholder"
 
+/** CSS named colours (CSS Color Module Level 4), without transparent/currentcolor/inherit. */
+const NAMED_COLORS =
+  "aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen"
+
 const COLOR_PATTERNS: RegExp[] = [
   /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g,
-  /\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\(/g,
+  /\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/g,
   new RegExp(`(?<![\\w-])(?:${UTILITY})-(?:black|white|(?:${PALETTE})-\\d{2,3})(?![\\w-])`, "g"),
+  // Tailwind arbitrary values: text-[red], bg-[color:tomato]
+  new RegExp(`\\[(?:color:)?(?:${NAMED_COLORS})\\]`, "gi"),
+  // Named colour as a quoted value or CSS declaration: { color: "red" }, fill="white", color: red;
+  new RegExp(`(?:["'\`](?:${NAMED_COLORS})["'\`]|(?<!\\[)(?:color|background|fill|stroke|border(?:-[a-z]+)?)\\s*:\\s*(?:${NAMED_COLORS})\\b)`, "gi"),
 ]
 
 export type ColorFinding = { file: string; line: number; match: string }
@@ -183,6 +191,34 @@ export function scanProject(root: string): ColorFinding[] {
   return listSourceFiles(root)
     .filter((file) => file !== CENTRAL_STYLESHEET && !SKIPPED.test(file))
     .flatMap((file) => findFixedColors(relative(root, join(root, file)), readFileSync(join(root, file), "utf8")))
+}
+
+/*
+ * Contrast is only guaranteed for the tokens themselves (AC-4). Text colours and field/focus
+ * borders with reduced opacity would bypass the contrast check, so they are not allowed.
+ */
+const TRANSLUCENT_CONTRAST_COLOR =
+  /(?<![\w-])(?:text-[a-z-]+|border-(?:input|ring|destructive)|ring-ring|outline-(?:ring|input))\/\d+(?![\w-])/g
+
+export type TranslucentFinding = { file: string; line: number; match: string }
+
+export function findTranslucentContrastColors(file: string, source: string): TranslucentFinding[] {
+  const findings: TranslucentFinding[] = []
+  source.split("\n").forEach((text, index) => {
+    for (const m of text.matchAll(TRANSLUCENT_CONTRAST_COLOR))
+      findings.push({ file, line: index + 1, match: m[0] })
+  })
+  return findings
+}
+
+export function scanTranslucentContrastColors(root: string): TranslucentFinding[] {
+  return listSourceFiles(root)
+    .filter((file) => file.endsWith(".tsx") && !SKIPPED.test(file))
+    .flatMap((file) => findTranslucentContrastColors(file, readFileSync(join(root, file), "utf8")))
+}
+
+export function formatTranslucentFinding(f: TranslucentFinding): string {
+  return `${f.file}:${f.line} uses "${f.match}" — text and field/focus borders need the full token so their contrast is checked`
 }
 
 export function formatColorFinding(f: ColorFinding): string {

@@ -6,7 +6,7 @@ const SEGMENT_CLASS: Record<CaseStatus, string> = {
   passed: "bg-passed",
   failed: "bg-failed",
   skipped: "bg-skipped",
-  open: "bg-open-surface",
+  open: "bg-open",
 }
 
 /** Progress of a milestone in status colours with the numbers below (AC-12, EC-4). */

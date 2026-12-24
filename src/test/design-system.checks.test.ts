@@ -7,6 +7,9 @@ import {
   findFixedColors,
   formatColorFinding,
   formatContrastFailure,
+  findTranslucentContrastColors,
+  formatTranslucentFinding,
+  scanTranslucentContrastColors,
   parseDocTokens,
   parseThemeTokens,
   scanProject,
@@ -25,6 +28,11 @@ describe("Design system checks on the project", () => {
   it("AC-4: text has 4.5:1 and field/focus borders 3:1 in light and dark", () => {
     const failures = checkContrast(parseThemeTokens(css))
     expect(failures, failures.map(formatContrastFailure).join("\n")).toEqual([])
+  })
+
+  it("AC-4: text colours and field/focus borders are not made translucent", () => {
+    const findings = scanTranslucentContrastColors(ROOT)
+    expect(findings, findings.map(formatTranslucentFinding).join("\n")).toEqual([])
   })
 
   it("AC-3: the central stylesheet matches docs/design-system.md in light and dark", () => {
@@ -60,10 +68,35 @@ describe("Fixed colour detection", () => {
     expect(formatColorFinding(found[0])).toContain("src/components/bad.tsx:1")
   })
 
+  it("finds named colours in arbitrary values, styles and CSS", () => {
+    const source = [
+      'const s = { color: "red" }',
+      '<p className="text-[red] bg-[color:tomato]" />',
+      "a { background: white; }",
+    ].join("\n")
+    expect(findFixedColors("src/x.tsx", source).map((f) => f.match)).toEqual([
+      '"red"',
+      "[red]",
+      "[color:tomato]",
+      "background: white",
+    ])
+  })
+
   it("ignores tokens, issue numbers and similar words", () => {
     const source =
       'className="bg-primary text-passed border-input ring-ring/50 bg-foreground/20" // see #12, fix-red-team'
     expect(findFixedColors("src/x.tsx", source)).toEqual([])
+  })
+})
+
+describe("Translucent contrast colours", () => {
+  it("flags text and field/focus borders with opacity, allows decorative rings", () => {
+    const source = 'className="text-foreground/60 border-destructive/50 ring-ring/50 ring-foreground/10 bg-muted/50 ring-destructive/20"'
+    expect(findTranslucentContrastColors("src/x.tsx", source).map((f) => f.match)).toEqual([
+      "text-foreground/60",
+      "border-destructive/50",
+      "ring-ring/50",
+    ])
   })
 })
 
