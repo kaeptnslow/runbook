@@ -68,7 +68,7 @@ export const TOOLS: readonly Tool[] = [
     name: "create_milestone",
     title: "Create milestone",
     description:
-      "Creates an open milestone. Names are unique per project regardless of upper/lower case, at most 80 characters.",
+      "Creates an open milestone. Names are unique per project regardless of upper/lower case, at most 80 characters. If an open milestone with exactly this name already exists, the call succeeds and changes nothing.",
     schema: createMilestoneSchema,
     readOnly: false,
     run: (input, { db }) => mcp.createMilestone(db, input.projectId, input.name),
@@ -329,7 +329,9 @@ function callTool(params: unknown, ctx: ToolContext) {
   const parsed = found.schema.safeParse(input)
   if (!parsed.success) {
     const reason = describeZodError(parsed.error, input).replace(/[.\s]*$/, ".")
-    const message = `${reason}${found.readOnly ? "" : " Nothing was changed."}`
+    // Some limits already say "Nothing was saved." (AC-7); the hint appears once.
+    const said = /Nothing was (saved|changed)/.test(reason)
+    const message = `${reason}${found.readOnly || said ? "" : " Nothing was changed."}`
     const body = { error: message }
     return {
       result: {
