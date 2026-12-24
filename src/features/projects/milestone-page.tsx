@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/page-header"
 import { ProgressBar } from "@/components/progress-bar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { MilestoneWithContent, Project } from "@/lib/server/store"
+import type { CaseView } from "@/lib/cases.rules"
+import { CaseList } from "@/features/cases/case-list"
 import { MilestoneActions } from "./milestone-actions"
 import { MilestoneStatusBadge } from "./milestone-status"
 import { actionData, progressCounts, projectHref } from "./view"
@@ -12,9 +14,13 @@ import { actionData, progressCounts, projectHref } from "./view"
 export function MilestonePage({
   milestone,
   project,
+  cases,
+  moveTargets,
 }: {
   milestone: MilestoneWithContent
   project: Project
+  cases: CaseView[]
+  moveTargets: { id: number; name: string }[]
 }) {
   const completed = milestone.status === "completed"
   return (
@@ -54,7 +60,12 @@ export function MilestonePage({
           <TabsTrigger value="automated">Automated</TabsTrigger>
         </TabsList>
         <TabsContent value="manual">
-          <EmptyState message="No test cases yet. Manual tests and tasks will appear here." />
+          <CaseList
+            milestoneId={milestone.id}
+            completed={completed}
+            cases={cases}
+            moveTargets={moveTargets}
+          />
         </TabsContent>
         <TabsContent value="automated">
           <EmptyState message="No automated runs yet. Runs sent by your project will appear here." />

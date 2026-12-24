@@ -35,14 +35,15 @@ export const deleteProjectSchema = z.object({
   expected: z.object({ milestones: count, cases: count, runs: count }),
 })
 
-export type FieldErrors = Partial<Record<"name" | "id", string>>
+/** Reason per field; nested fields are joined with dots, e.g. "steps.2.action". */
+export type FieldErrors = Partial<Record<string, string>>
 
 /** First message per field, for showing the reason at the field (AC-2). */
 export function fieldErrorsOf(error: z.ZodError): FieldErrors {
   const result: FieldErrors = {}
   for (const issue of error.issues) {
-    const key = issue.path[0]
-    if ((key === "name" || key === "id") && !result[key]) result[key] = issue.message
+    const key = issue.path.map(String).join(".")
+    if (key !== "" && !result[key]) result[key] = issue.message
   }
   return result
 }

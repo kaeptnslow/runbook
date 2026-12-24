@@ -24,6 +24,30 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX milestones_by_project ON milestones (project_id, status, id);
   `,
+  // PROJ-3: manual test cases and the project-wide counter for automatic keys.
+  `
+  ALTER TABLE projects ADD COLUMN next_case_number INTEGER NOT NULL DEFAULT 1;
+  CREATE TABLE test_cases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    milestone_id INTEGER NOT NULL REFERENCES milestones(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL DEFAULT 'test' CHECK (kind IN ('test', 'task')),
+    title TEXT NOT NULL,
+    group_name TEXT NOT NULL DEFAULT '',
+    group_key TEXT NOT NULL DEFAULT '',
+    preparation TEXT NOT NULL DEFAULT '',
+    steps TEXT NOT NULL DEFAULT '[]',
+    criterion TEXT NOT NULL DEFAULT '',
+    test_account TEXT NOT NULL DEFAULT '',
+    case_key TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    instructions_revision INTEGER NOT NULL DEFAULT 1,
+    create_token TEXT UNIQUE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (milestone_id, case_key)
+  );
+  CREATE INDEX test_cases_by_key ON test_cases (case_key);
+  `,
 ]
 
 export type Database = DatabaseSync

@@ -42,3 +42,23 @@ describe("CaseRow (AC-13)", () => {
     expect(onRate).toHaveBeenCalledWith("failed")
   })
 })
+
+describe("CaseRow without ratings (PROJ-3 AC-12)", () => {
+  it("hides the rating buttons and shows custom slots and details", () => {
+    render(
+      <CaseRow
+        data={data}
+        ratings={false}
+        leading={<input type="checkbox" aria-label="Select" />}
+        trailing={<button>Edit</button>}
+        details={<p>Custom details</p>}
+      />,
+    )
+    expect(screen.queryByRole("group", { name: /Rate/ })).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Select")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Create a project" }))
+    expect(screen.getByText("Custom details")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Comment")).not.toBeInTheDocument()
+  })
+})

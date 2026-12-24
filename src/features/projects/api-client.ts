@@ -3,9 +3,13 @@ import type { FieldErrors } from "@/lib/projects.schema"
 /** Answer of a write request, as the dialogs need it. */
 export type ApiError = {
   error: string
-  code?: "duplicate" | "completed" | "confirm"
+  code?: "duplicate" | "completed" | "confirm" | "stale" | "conflict"
   fieldErrors?: FieldErrors
   counts?: Record<string, number>
+  /** "stale": the case as it is stored now (PROJ-3 EC-1). */
+  current?: unknown
+  /** "conflict": cases whose key already exists in the target (PROJ-3 AC-18). */
+  cases?: { id: number; title: string; key: string }[]
 }
 
 export type ApiResult<T> =

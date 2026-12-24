@@ -32,18 +32,19 @@ const tooLarge = () => json({ error: "The request is too large." }, 413)
 export async function readBody<S extends z.ZodType>(
   request: Request,
   schema: S,
+  maxBytes = MAX_BODY_BYTES,
 ): Promise<{ ok: true; data: z.output<S> } | { ok: false; response: Response }> {
   const rejected = rejectForeignWrite(request)
   if (rejected) return { ok: false, response: rejected }
   const declared = Number(request.headers.get("content-length") ?? 0)
-  if (declared > MAX_BODY_BYTES) return { ok: false, response: tooLarge() }
+  if (declared > maxBytes) return { ok: false, response: tooLarge() }
   let text: string
   try {
     text = await request.text()
   } catch {
     return { ok: false, response: json({ error: "The request body could not be read." }, 400) }
   }
-  if (text.length > MAX_BODY_BYTES) return { ok: false, response: tooLarge() }
+  if (Buffer.byteLength(text) > maxBytes) return { ok: false, response: tooLarge() }
   let raw: unknown = {}
   if (text.trim() !== "") {
     try {
@@ -68,9 +69,15 @@ export function respond<T>(result: Result<T>, successStatus = 200): Response {
   return json(body, status)
 }
 
+/** A case with 50 long steps is far bigger than a name (PROJ-3 AC-4). */
+export const CASE_BODY_BYTES = 1024 * 1024
+
 /** Milestone IDs in URLs are positive integers; anything else is simply not found. */
 export function parseMilestoneId(value: string): number | null {
   return /^[1-9][0-9]{0,15}$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null
 }
+
+/** Case IDs in URLs follow the same pattern. */
+export const parseCaseId = parseMilestoneId
 
 export const notFound = (error: string) => json({ error }, 404)
