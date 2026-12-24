@@ -16,7 +16,7 @@ const milestone = (id: number, name: string, status: 'open' | 'completed' = 'ope
   status,
   createdAt: '2026-12-24T10:00:00.000Z',
   completedAt: null,
-  content: { cases: 0, passed: 0, failed: 0, skipped: 0, open: 0, runs: 0 },
+  content: { cases: 0, passed: 0, failed: 0, skipped: 0, open: 0, runs: 0, failedRuns: 0 },
 })
 
 const project = (id: string, name: string, open = [milestone(1, 'v1.4')]): ProjectOverview => ({

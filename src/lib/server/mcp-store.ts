@@ -21,7 +21,7 @@ import { normalizeComment, type ResultView } from "../results.rules"
 import type { z } from "zod"
 import { createCase, getCase, listCases, updateCase, deleteCases as deleteCaseRows } from "./cases-store"
 import { transaction, type Database } from "./database"
-import { contentOfMilestone } from "./milestone-content"
+import { contentOfMilestone, failingRuns, runsStamp } from "./milestone-content"
 import { attachmentCounts, caseHistory, recordMcpResult } from "./results-store"
 import {
   completeMilestone as completeMilestoneRow,
@@ -50,7 +50,7 @@ export type McpOutcome =
   | { ok: true; value: Record<string, unknown>; images?: McpImage[] }
   | { ok: false; error: string; details?: Record<string, unknown> }
 
-const fail = (error: string, details?: Record<string, unknown>): McpOutcome => ({
+export const fail = (error: string, details?: Record<string, unknown>): McpOutcome => ({
   ok: false,
   error,
   details,
@@ -63,7 +63,7 @@ class Abort extends Error {
   }
 }
 
-function fromFailure(failure: Failure, prefix = ""): McpOutcome {
+export function fromFailure(failure: Failure, prefix = ""): McpOutcome {
   const { ok: _ok, status: _status, error, ...rest } = failure
   void _ok
   void _status
@@ -74,7 +74,7 @@ const NOTHING_CHANGED = " Nothing was changed."
 
 // ---------- Lookups, always scoped to the project (AC-3) ----------
 
-type MilestoneRow = {
+export type MilestoneRow = {
   id: number
   name: string
   status: MilestoneStatus
@@ -106,10 +106,10 @@ function existingMilestonesText(db: Database, projectId: string): string {
   return `Existing milestones: ${all.map((m) => `“${m.name}” (${m.status})`).join(", ")}.`
 }
 
-type Scope = { projectId: string; milestone: MilestoneRow }
+export type Scope = { projectId: string; milestone: MilestoneRow }
 
 /** Project and milestone by name; the failure names the existing milestones (AC-2, AC-11). */
-function findMilestone(
+export function findMilestone(
   db: Database,
   projectId: string,
   name: string,
@@ -135,7 +135,7 @@ function findMilestone(
   return { ok: true, scope: { projectId, milestone: row } }
 }
 
-const COMPLETED =
+export const COMPLETED =
   "This milestone is completed and read-only. Reopen it (reopen_milestone) to make changes."
 
 function requireOpen(scope: Scope): McpOutcome | null {
@@ -169,6 +169,8 @@ function milestoneView(db: Database, row: MilestoneRow | Milestone) {
       passed: content.passed,
       failed: content.failed,
       skipped: content.skipped,
+      runs: content.runs,
+      failedRuns: content.failedRuns,
     },
   }
 }
@@ -296,22 +298,39 @@ export function completeMilestone(
         value: { completed: true, alreadyCompleted: true, milestone: milestoneView(db, row) },
       }
     }
-    const { open, failed } = contentOfMilestone(db, row.id)
-    const counts = { open, failed }
+    const { open, failed, failedRuns } = contentOfMilestone(db, row.id)
+    const counts = { open, failed, failedRuns }
+    const stamp = runsStamp(db, row.id)
+    const failing = failingRuns(db, row.id)
     const unfinished = listCases(db, row.id)
       .filter((c) => c.status === "open" || c.status === "failed")
       .map((c) => c.id)
+    // The runs marker is part of the token: a run arriving after the preview stops it (PROJ-6 EC-6).
     const token = confirmationToken(
       "complete_milestone",
-      `${projectId}/${row.id}/${contentStamp(db, unfinished)}`,
+      `${projectId}/${row.id}/${contentStamp(db, unfinished)}/runs:${stamp}`,
       counts,
     )
-    if (open + failed > 0 && confirm !== token) {
-      const message = `Milestone “${row.name}” still has ${open} open and ${failed} failed cases.`
+    if (open + failed + failedRuns > 0 && confirm !== token) {
+      const parts: string[] = []
+      if (open + failed > 0) parts.push(`still has ${open} open and ${failed} failed cases`)
+      if (failedRuns > 0) {
+        parts.push(
+          `the newest automated run failed for ${failedRuns === 1 ? "1 name" : `${failedRuns} names`}: ${failing
+            .map((r) => `“${r.name}”${r.outcome === "aborted" ? " (did not finish)" : ` (${r.failed} failed)`}`)
+            .join(", ")}`,
+        )
+      }
+      const message = `Milestone “${row.name}” ${parts.join(", and ")}.`
+      const failedRunList = failing.map((r) => ({
+        name: r.name,
+        result: r.outcome === "aborted" ? "did-not-finish" : "failed",
+        failed: r.failed,
+      }))
       if (confirm !== undefined) {
         return fail(
-          `The confirmation value does not match the current content: it is wrong, or cases changed since the preview. ${message} Nothing was completed. Check the numbers and confirm again with the new confirmation value.`,
-          { counts, confirmation: token },
+          `The confirmation value does not match the current content: it is wrong, or cases or automated runs changed since the preview. ${message} Nothing was completed. Check the numbers and confirm again with the new confirmation value.`,
+          { counts, failedRuns: failedRunList, confirmation: token },
         )
       }
       return {
@@ -321,11 +340,12 @@ export function completeMilestone(
           needsConfirmation: true,
           message: `${message} To complete it anyway, call complete_milestone again with confirm set to the confirmation value.`,
           counts,
+          failedRuns: failedRunList,
           confirmation: token,
         },
       }
     }
-    const done = completeMilestoneRow(db, row.id, counts)
+    const done = completeMilestoneRow(db, row.id, { ...counts, runsStamp: stamp })
     if (!done.ok) return fromFailure(done)
     return { ok: true, value: { completed: true, milestone: milestoneView(db, done.value) } }
   })
@@ -564,7 +584,7 @@ export function setCaseStatus(
 
 // ---------- Deleting (AC-18 to AC-20, EC-2) ----------
 
-function preview(
+export function preview(
   message: string,
   counts: Record<string, number>,
   confirmation: string,
@@ -583,7 +603,7 @@ function preview(
   }
 }
 
-const changedNumbers = (counts: Record<string, number>, confirmation: string) =>
+export const changedNumbers = (counts: Record<string, number>, confirmation: string) =>
   fail(
     "The confirmation value does not match the current content: it is wrong, or the content changed since the preview. Nothing was deleted. Check the numbers and confirm again with the new confirmation value.",
     { counts, confirmation },

@@ -5,6 +5,7 @@ import { getDb } from "@/lib/server/db"
 import { parseMilestoneId } from "@/lib/server/api"
 import { getMilestone } from "@/lib/server/store"
 import { listCases, moveTargets } from "@/lib/server/cases-store"
+import { latestRuns } from "@/lib/server/runs-store"
 
 async function load(props: PageProps<"/projects/[projectId]/milestones/[milestoneId]">) {
   const { projectId, milestoneId } = await props.params
@@ -33,6 +34,7 @@ export default async function Page(
       project={milestone.project}
       cases={listCases(db, milestone.id)}
       moveTargets={moveTargets(db, milestone.projectId, milestone.id)}
+      runs={latestRuns(db, milestone.id)}
     />
   )
 }

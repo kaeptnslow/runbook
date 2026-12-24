@@ -23,7 +23,14 @@ export const createProjectSchema = z.object({ name, id: projectId })
 export const renameSchema = z.object({ name })
 
 export const completeMilestoneSchema = z.object({
-  expected: z.object({ open: count, failed: count }).optional(),
+  expected: z
+    .object({
+      open: count,
+      failed: count,
+      failedRuns: count.optional(),
+      runsStamp: z.string().max(100).optional(),
+    })
+    .optional(),
 })
 
 export const deleteMilestoneSchema = z.object({

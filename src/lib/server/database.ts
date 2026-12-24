@@ -78,6 +78,39 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX result_screenshots_by_screenshot ON result_screenshots (screenshot_id);
   `,
+  // PROJ-6: automated runs and their single tests. A replaced run is a new row (new id).
+  `
+  CREATE TABLE automated_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    milestone_id INTEGER NOT NULL REFERENCES milestones(id) ON DELETE CASCADE,
+    run_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    passed INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    skipped INTEGER NOT NULL DEFAULT 0,
+    aborted INTEGER NOT NULL DEFAULT 0,
+    abort_message TEXT NOT NULL DEFAULT '',
+    abort_truncated INTEGER NOT NULL DEFAULT 0,
+    ran_at TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    duration_seconds REAL,
+    version TEXT,
+    log_url TEXT,
+    UNIQUE (milestone_id, run_key)
+  );
+  CREATE INDEX automated_runs_by_name ON automated_runs (milestone_id, name_key, ran_at, id);
+  CREATE TABLE run_tests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL REFERENCES automated_runs(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('failed', 'passed', 'skipped')),
+    name TEXT NOT NULL,
+    message TEXT NOT NULL DEFAULT '',
+    truncated INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX run_tests_by_run ON run_tests (run_id, position);
+  `,
 ]
 
 export type Database = DatabaseSync
