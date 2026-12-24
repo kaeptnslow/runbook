@@ -31,7 +31,7 @@
 | PROJ-4 | Results & Screenshots | Fälle mit einem Klick bewerten, Kommentar und Screenshot einfügen, offene Fälle gesammelt bestätigen und den Fortschritt sehen. | Approved | [features/PROJ-4-results-screenshots/](PROJ-4-results-screenshots/) | 2026-12-24 |
 | PROJ-5 | MCP Access | Projekte legen Fälle ohne Doppel an, lesen Ergebnisse samt Bild und setzen Fälle wieder auf „Open“. | Approved | [features/PROJ-5-mcp-access/](PROJ-5-mcp-access/) | 2026-12-24 |
 | PROJ-6 | Automated Runs | Projekte tragen automatische Läufe per MCP ein, Runbook zeigt sie getrennt von den manuellen Fällen. | Approved | [features/PROJ-6-automated-runs/](PROJ-6-automated-runs/) | 2026-12-24 |
-| PROJ-7 | Backup & Restore | Datenbank und Screenshots täglich sichern und wiederherstellen. | Architected | [features/PROJ-7-backup-restore/](PROJ-7-backup-restore/) | 2026-12-24 |
+| PROJ-7 | Backup & Restore | Datenbank und Screenshots täglich sichern und wiederherstellen. | In Progress | [features/PROJ-7-backup-restore/](PROJ-7-backup-restore/) | 2026-12-24 |
 | PROJ-8 | Login & Access Keys | Anmeldung für die Oberfläche und eigene Schlüssel je Projekt. | Roadmap | — | 2026-12-24 |
 | PROJ-9 | Test Case Import | Vorhandene Testfälle aus anderen Quellen übernehmen. | Roadmap | — | 2026-12-24 |
 | PROJ-10 | Run Cleanup | Alte automatische Läufe nach einer einstellbaren Frist löschen. | Roadmap | — | 2026-12-24 |

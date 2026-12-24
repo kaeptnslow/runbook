@@ -1,6 +1,7 @@
 import type { z } from "zod"
 import { fieldErrorsOf } from "../projects.schema"
-import { checkWriteRequest, parseAllowedHosts } from "../same-origin.rules"
+import { checkSensitiveRead, checkWriteRequest, parseAllowedHosts } from "../same-origin.rules"
+import { isRestoring, RESTORE_IN_PROGRESS } from "./maintenance"
 import type { Result } from "./store"
 
 /** Shared plumbing for the write endpoints under /api. */
@@ -9,8 +10,8 @@ export function json(body: unknown, status = 200) {
   return Response.json(body, { status })
 }
 
-/** AC-21: every write endpoint calls this first. */
-export function rejectForeignWrite(
+/** AC-21: only the origin check, without the restore lock (MCP decides per command). */
+export function rejectForeignOrigin(
   request: Request,
   acceptedTypes?: readonly string[],
 ): Response | null {
@@ -24,6 +25,30 @@ export function rejectForeignWrite(
     contentType: h.get("content-type"),
     allowedHosts: parseAllowedHosts(process.env.RUNBOOK_ALLOWED_HOSTS),
     acceptedTypes,
+  })
+  return check.ok ? null : json({ error: check.error }, check.status)
+}
+
+/** AC-21: every write endpoint calls this first. */
+export function rejectForeignWrite(
+  request: Request,
+  acceptedTypes?: readonly string[],
+): Response | null {
+  const rejected = rejectForeignOrigin(request, acceptedTypes)
+  if (rejected) return rejected
+  // PROJ-7 EC-3: no change is accepted while a restore replaces the data.
+  if (isRestoring()) return json({ error: RESTORE_IN_PROGRESS, code: "restoring" }, 423)
+  return null
+}
+
+/** PROJ-7 AC-17: guards reading endpoints that hand out a whole backup or its contents. */
+export function rejectForeignRead(request: Request): Response | null {
+  const h = request.headers
+  const check = checkSensitiveRead({
+    secFetchSite: h.get("sec-fetch-site"),
+    host: h.get("host"),
+    forwardedHost: h.get("x-forwarded-host"),
+    allowedHosts: parseAllowedHosts(process.env.RUNBOOK_ALLOWED_HOSTS),
   })
   return check.ok ? null : json({ error: check.error }, check.status)
 }

@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite"
+import { isWriteLocked, RestoreInProgressError } from "./maintenance"
 
 /**
  * Schema of the Runbook database. Each entry raises `user_version` by one, so a database of an
@@ -123,6 +124,9 @@ export function openDatabase(file: string): Database {
   return db
 }
 
+/** Schema version this release writes; a backup with a higher one is refused (PROJ-7 EC-6). */
+export const SCHEMA_VERSION = MIGRATIONS.length
+
 function migrate(db: Database) {
   const { user_version: version } = db.prepare("PRAGMA user_version").get() as {
     user_version: number
@@ -144,6 +148,8 @@ const depth = new WeakMap<Database, number>()
  */
 export function transaction<T>(db: Database, work: () => T): T {
   const level = depth.get(db) ?? 0
+  // PROJ-7 EC-3: a change that slipped past the route checks still never reaches the database.
+  if (level === 0 && isWriteLocked(db)) throw new RestoreInProgressError()
   const savepoint = `nested_${level}`
   db.exec(level === 0 ? "BEGIN IMMEDIATE" : `SAVEPOINT ${savepoint}`)
   depth.set(db, level + 1)

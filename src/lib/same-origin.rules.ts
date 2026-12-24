@@ -100,3 +100,22 @@ export function checkWriteRequest(info: WriteRequestInfo): WriteCheck {
   }
   return { ok: true }
 }
+
+/**
+ * PROJ-7 AC-17: reading a backup (download, overview before restore) is refused when the browser
+ * marks the request as coming from another site, or when the host name is not a local one (DNS
+ * rebinding). Typing the address or following a link within Runbook still works.
+ */
+export function checkSensitiveRead(info: {
+  secFetchSite: string | null
+  host: string | null
+  forwardedHost: string | null
+  allowedHosts?: readonly string[]
+}): WriteCheck {
+  if (info.secFetchSite && !["same-origin", "none"].includes(info.secFetchSite.toLowerCase())) {
+    return { ok: false, status: 403, error: FOREIGN }
+  }
+  const ownHost = (info.forwardedHost ?? info.host ?? "").split(",")[0].trim().toLowerCase()
+  if (!isLocalHost(ownHost, info.allowedHosts)) return { ok: false, status: 403, error: FOREIGN }
+  return { ok: true }
+}

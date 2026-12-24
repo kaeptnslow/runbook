@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { PaletteIcon } from "lucide-react"
+import { HardDriveIcon, PaletteIcon } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import {
   Sidebar,
@@ -102,6 +102,17 @@ export function AppSidebar({ projects }: { projects: NavProject[] }) {
       <SidebarFooter className="gap-3 border-t border-border">
         <ThemeToggle className="grid w-full grid-cols-3 [&>button]:gap-1 [&>button]:px-1 [&_svg]:size-3.5" />
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="sm"
+              isActive={current("/backups")}
+              aria-current={current("/backups") ? "page" : undefined}
+              render={<Link href="/backups" onClick={close} />}
+            >
+              <HardDriveIcon aria-hidden="true" />
+              <span>Backups</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               size="sm"

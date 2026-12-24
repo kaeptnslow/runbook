@@ -15,6 +15,7 @@ import {
 } from "../mcp.schema"
 import { inspectImage } from "../results.rules"
 import type { Database } from "./database"
+import { isRestoring, RESTORE_IN_PROGRESS, RestoreInProgressError } from "./maintenance"
 import * as mcp from "./mcp-store"
 import * as runs from "./mcp-runs"
 import { deleteRunSchema, getRunSchema, listRunsSchema, recordRunSchema } from "../runs.schema"
@@ -338,8 +339,21 @@ function callTool(params: unknown, ctx: ToolContext) {
       },
     }
   }
-  const outcome = found.run(parsed.data as never, ctx)
-  return { result: toolResult(outcome, ctx.files, ctx.db) }
+  const restoring = () => {
+    const body = { error: RESTORE_IN_PROGRESS }
+    return {
+      result: { content: [{ type: "text", text: JSON.stringify(body, null, 2) }], structuredContent: body, isError: true },
+    }
+  }
+  // PROJ-7 EC-3: changes wait until a restore has finished.
+  if (!found.readOnly && isRestoring()) return restoring()
+  try {
+    const outcome = found.run(parsed.data as never, ctx)
+    return { result: toolResult(outcome, ctx.files, ctx.db) }
+  } catch (error) {
+    if (error instanceof RestoreInProgressError) return restoring()
+    throw error
+  }
 }
 
 function isMessage(value: unknown): value is Message {

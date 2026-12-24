@@ -70,6 +70,7 @@ describe('Root layout metadata', () => {
   it('uses Runbook as title and a product description', async () => {
     vi.doMock('next/font/local', () => ({ default: () => ({ variable: 'font-local' }) }))
     vi.doMock('@/lib/server/db', () => ({ getDb: vi.fn() }))
+    vi.doMock('@/lib/server/backup-runtime', () => ({ backupContext: vi.fn() }))
     const { metadata } = await import('./layout')
     expect(metadata.title).toBe('Runbook')
     expect(metadata.description).toBe(DESCRIPTION)
