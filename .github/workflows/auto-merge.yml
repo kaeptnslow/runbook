@@ -1,0 +1,125 @@
+name: Auto-Merge
+
+# Mergt Pull Requests aus dem automatisierten Ablauf ohne Handgriff (docs/decisions.md, ADR-004).
+#
+# Voraussetzungen: Auftrag trägt `factory:review`, die unabhängige Abnahme ist bestanden und
+# `npm run check` ist auf dem zusammengeführten Stand grün. Sonst bleibt der Pull Request offen.
+# Aus-Schalter: gh variable set AUTO_MERGE --body false
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Nummer des Auftrags
+        required: true
+
+permissions: {}
+
+# Ein Merge nach dem anderen. Andere Labels bekommen eine eigene Gruppe, damit sie keinen wartenden Merge verdrängen.
+concurrency:
+  group: auto-merge${{ github.event_name == 'issues' && github.event.label.name != 'factory:review' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: >-
+      vars.AUTO_MERGE == 'true'
+      && github.actor == github.repository_owner
+      && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'factory:review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: read
+      pull-requests: read
+    outputs:
+      issue: ${{ steps.gate.outputs.issue }}
+      pr: ${{ steps.gate.outputs.pr }}
+      sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BASE: ${{ github.event.repository.default_branch }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[0-9]+$ ]] || { echo "::error::Ungültige Nummer"; exit 1; }
+
+          # Das Label kommt kurz vor dem Abnahme-Kommentar, deshalb bis zu 2 Minuten warten.
+          passed=false
+          for _ in $(seq 12); do
+            last=$(gh issue view "$ISSUE" --json comments | jq -r --arg o "$OWNER" \
+              '[.comments[] | select(.author.login == $o and (.body | startswith("<!-- software-factory:")))] | last | .body // ""')
+            if [[ "$last" == "<!-- software-factory:review:accept -->"* ]]; then
+              grep -q '^### 👀 Abnahme bestanden' <<<"$last" && passed=true
+              break
+            fi
+            sleep 10
+          done
+          [ "$passed" = true ] || { echo "::error::Keine bestandene Abnahme an Auftrag #$ISSUE"; exit 1; }
+
+          gh issue view "$ISSUE" --json labels --jq '.labels[].name' | grep -qx 'factory:review' \
+            || { echo "::error::Auftrag #$ISSUE steht nicht auf factory:review"; exit 1; }
+
+          pr=$(gh pr list --head "factory/$ISSUE" --base "$BASE" --state open \
+            --json number,headRefOid,isCrossRepository,author \
+            | jq -c --arg o "$OWNER" '[.[] | select(.isCrossRepository == false and .author.login == $o)] | if length == 1 then .[0] else empty end')
+          [ -n "$pr" ] || { echo "::error::Kein eindeutiger offener Pull Request zu #$ISSUE"; exit 1; }
+
+          {
+            echo "issue=$ISSUE"
+            echo "pr=$(jq -r .number <<<"$pr")"
+            echo "sha=$(jq -r .headRefOid <<<"$pr")"
+          } >> "$GITHUB_OUTPUT"
+
+  # Führt Code des Pull Requests aus, deshalb nur mit Leserechten und ohne gespeicherte Anmeldung.
+  check:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/pull/${{ needs.gate.outputs.pr }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Geprüften Stand bestätigen
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: test "$(git rev-parse HEAD^2)" = "$SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  merge:
+    needs: [gate, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ needs.gate.outputs.issue }}
+          PR: ${{ needs.gate.outputs.pr }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" --squash --match-head-commit "$SHA"
+          # Folgeaufträge starten erst, wenn dieser Auftrag als erledigt geschlossen ist.
+          sleep 5
+          if [ "$(gh issue view "$ISSUE" --json state --jq .state)" = OPEN ]; then
+            gh issue close "$ISSUE" --reason completed
+          fi
