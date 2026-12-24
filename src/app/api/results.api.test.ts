@@ -30,7 +30,7 @@ function req(method: string, body: unknown, headers: Record<string, string> = {}
   })
 }
 function raw(bytes: Uint8Array, type: string, headers: Record<string, string> = {}) {
-  return new Request(`http://${HOST}/api/x`, { method: 'POST', headers: { ...same, 'content-type': type, ...headers }, body: bytes })
+  return new Request(`http://${HOST}/api/x`, { method: 'POST', headers: { ...same, 'content-type': type, ...headers }, body: new Blob([new Uint8Array(bytes)]) })
 }
 const ctx = <T extends Record<string, string>>(params: T) => ({ params: Promise.resolve(params) })
 let m1: number

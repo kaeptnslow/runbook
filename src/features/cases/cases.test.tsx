@@ -46,7 +46,9 @@ describe("CaseList", () => {
     expect(screen.getByRole("button", { name: "Add case" })).toBeInTheDocument()
   })
 
-  it("AC-7, AC-12: groups the cases and shows no rating buttons", () => {
+  // PROJ-3 AC-12 only applied until PROJ-4 was built; since then an open milestone shows the
+  // rating buttons (PROJ-4 AC-1), a completed one does not (PROJ-4 AC-19).
+  it("AC-7: groups the cases; rating buttons since PROJ-4", () => {
     render(
       <CaseList
         milestoneId={1}
@@ -66,7 +68,7 @@ describe("CaseList", () => {
       "General1 case",
       "Tasks1 case",
     ])
-    expect(screen.queryByRole("button", { name: /as passed/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: /as passed/ })).toHaveLength(4)
   })
 
   it("AC-8: shows only the entries that are filled", () => {

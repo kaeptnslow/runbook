@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -229,6 +230,7 @@ function CaseForm({
   const [retryable, setRetryable] = useState(false)
   const [latest, setLatest] = useState<CaseView | null>(null)
   const [pending, setPending] = useState(false)
+  const [keepResult, setKeepResult] = useState(false)
   const focusTarget = useRef<string | null>(null)
   const setFocusTarget = (target: string) => {
     focusTarget.current = target
@@ -340,6 +342,7 @@ function CaseForm({
         : await sendJson<CaseView>("PATCH", `/api/cases/${mode.item.id}`, {
             ...input,
             expectedRevision: revision,
+            ...(mode.item.status !== "open" ? { keepResult } : {}),
           })
     setPending(false)
 
@@ -578,6 +581,23 @@ function CaseForm({
             hint: "Leave empty for an automatic ID such as case-12. It cannot be changed later.",
             max: CASE_LIMITS.key,
           })
+        )}
+        {editing && mode.item.status !== "open" && (
+          <Field orientation="horizontal">
+            <Checkbox
+              id={fieldId("keepResult")}
+              checked={keepResult}
+              onCheckedChange={(on) => setKeepResult(on)}
+              aria-describedby={`${fieldId("keepResult")}-hint`}
+            />
+            <div className="flex flex-col gap-1">
+              <FieldLabel htmlFor={fieldId("keepResult")}>Keep result</FieldLabel>
+              <FieldDescription id={`${fieldId("keepResult")}-hint`}>
+                Otherwise the case goes back to Open when preparation, steps or expected results
+                change.
+              </FieldDescription>
+            </div>
+          </Field>
         )}
       </FieldGroup>
       <FormError

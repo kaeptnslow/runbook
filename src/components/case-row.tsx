@@ -25,13 +25,16 @@ const RATINGS: RatingStatus[] = ["passed", "failed", "skipped"]
  * One manual case: status left, title in the middle (toggles the details), Passed, Failed and
  * Skipped on the right; on phones the three buttons sit below the title (AC-13, EC-3).
  *
- * PROJ-3 reuses the row without ratings: `ratings={false}` hides the buttons, `leading` and
+ * PROJ-3 reuses the row: `ratings={false}` hides the buttons (completed milestones), `leading` and
  * `trailing` hold a selection box and actions, `details` replaces the default details panel.
+ * PROJ-4 rates with `onRate` and controls the expansion with `open` / `onOpenChange`.
  */
 export function CaseRow({
   data,
   onRate,
   defaultOpen = false,
+  open,
+  onOpenChange,
   ratings = true,
   leading,
   badge,
@@ -42,6 +45,9 @@ export function CaseRow({
   data: CaseRowData
   onRate?: (status: RatingStatus) => void
   defaultOpen?: boolean
+  /** Controlled expansion, e.g. to open the row after "Failed" (PROJ-4 AC-4). */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   ratings?: boolean
   leading?: React.ReactNode
   badge?: React.ReactNode
@@ -51,19 +57,26 @@ export function CaseRow({
 }) {
   const commentId = React.useId()
   return (
-    <Collapsible defaultOpen={defaultOpen} className={cn("@container bg-card", className)}>
+    <Collapsible
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined}
+      className={cn("@container bg-card", className)}
+    >
       <div className="flex min-h-10 flex-col gap-2 px-3 py-2 @xl:flex-row @xl:items-center @xl:gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3 @xl:items-center">
           {leading}
           <StatusBadge status={data.status} className="mt-2.5 sm:mt-0" />
-          <CollapsibleTrigger className="group/case focus-ring flex min-h-11 min-w-0 flex-1 items-start gap-1 rounded-md py-2.5 text-left font-medium hover:underline sm:min-h-0 sm:py-0">
-            <ChevronRightIcon
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-data-panel-open/case:rotate-90"
-            />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{data.title}</span>
-          </CollapsibleTrigger>
-          {badge}
+          <div className="flex min-w-0 flex-1 flex-col gap-y-0.5 @xl:flex-row @xl:items-center @xl:gap-x-3">
+            <CollapsibleTrigger className="group/case focus-ring flex min-h-11 min-w-0 flex-1 items-start gap-1 rounded-md py-2.5 text-left font-medium hover:underline sm:min-h-0 sm:py-0">
+              <ChevronRightIcon
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-data-panel-open/case:rotate-90"
+              />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{data.title}</span>
+            </CollapsibleTrigger>
+            {badge}
+          </div>
         </div>
         {trailing}
         {ratings && (
