@@ -55,6 +55,10 @@ async function start(runtime) {
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  // Never leave a server behind, also when this script is cut off.
+  const killOnExit = () => child.kill('SIGKILL');
+  process.once('exit', killOnExit);
+  child.once('exit', () => process.off('exit', killOnExit));
   let log = '';
   child.stdout.on('data', (d) => (log += d));
   child.stderr.on('data', (d) => (log += d));
@@ -98,7 +102,8 @@ const milestonesOf = async (base) => (await tool(base, 'list_milestones', { proj
 
 try {
   const first = assembleRuntime(join(work, 'runtime-1'), root);
-  check(!existsSync(join(first, 'data')) && !readdirSync(first).some((n) => n.startsWith('.env')), 'runtime contains no data and no env files');
+  const extra = readdirSync(first).filter((n) => !['server.js', 'package.json', 'node_modules', '.next', 'public', 'healthcheck.mjs'].includes(n));
+  check(extra.length === 0, 'runtime contains only the server, its packages and build output', extra.join(', '));
   if (otherFs) check(statSync(dataDir).dev !== statSync(backupDir).dev, 'data and backup folder lie on different file systems');
   else console.log('- only one file system available, backup folder lies on the same one');
 

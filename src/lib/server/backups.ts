@@ -155,7 +155,7 @@ async function writeBackup(ctx: BackupContext, kind: BackupKind, keep?: string):
     const target = join(ctx.backupDir, name)
     await writeBackupFile({
       db: ctx.db(),
-      screenshotsDir: join(ctx.dataDir, "screenshots"),
+      screenshotsDir: join(/*turbopackIgnore: true*/ ctx.dataDir, "screenshots"),
       target,
       kind,
       createdAt,

@@ -9,6 +9,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // #17: the Docker image runs the self-contained server with only the files it needs.
+  output: "standalone",
+  // Safeguard: sources, project documents, local data and env files never belong in the build output.
+  outputFileTracingExcludes: {
+    "*": ["src/**", "features/**", "docs/**", "tests/**", "scripts/**", "data/**", "backups/**", ".env*"],
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

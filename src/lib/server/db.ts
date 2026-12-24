@@ -45,13 +45,13 @@ export function closeDb(): void {
 export function backupDirectory(): { path: string; configured: boolean } {
   const configured = process.env.RUNBOOK_BACKUP_DIR?.trim()
   if (configured) return { path: resolve(/*turbopackIgnore: true*/ configured), configured: true }
-  return { path: join(dataDirectory(), "backups"), configured: false }
+  return { path: join(/*turbopackIgnore: true*/ dataDirectory(), "backups"), configured: false }
 }
 
 /** Screenshot files in `<data>/screenshots` (PROJ-4). */
 export function getScreenshotFiles(): ScreenshotFiles {
   if (!globalStore.__runbookScreenshots) {
-    globalStore.__runbookScreenshots = screenshotFiles(join(dataDirectory(), "screenshots"))
+    globalStore.__runbookScreenshots = screenshotFiles(join(/*turbopackIgnore: true*/ dataDirectory(), "screenshots"))
   }
   return globalStore.__runbookScreenshots
 }
@@ -59,4 +59,19 @@ export function getScreenshotFiles(): ScreenshotFiles {
 /** After deleting cases, milestones or projects, their image files go too (PROJ-4 AC-13). */
 export function removeOrphanScreenshots(): void {
   getScreenshotFiles().sweep(getDb())
+}
+
+const exitHook = globalThis as typeof globalThis & { __runbookCloseOnExit?: boolean }
+
+/** Closes the database when the server process ends, e.g. on `docker stop` (#17). Once per process. */
+export function closeDbOnExit(): void {
+  if (exitHook.__runbookCloseOnExit) return
+  exitHook.__runbookCloseOnExit = true
+  process.once("exit", () => {
+    try {
+      closeDb()
+    } catch {
+      // the process ends anyway; SQLite recovers its journal on the next start
+    }
+  })
 }
