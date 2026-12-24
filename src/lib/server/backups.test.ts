@@ -329,6 +329,8 @@ describe("restoring", () => {
     const o = new DatabaseSync(join(backupDir, olderName))
     o.exec("DROP TABLE run_tests; DROP TABLE automated_runs; PRAGMA user_version = 3;")
     o.prepare("UPDATE backup_meta SET value = '3' WHERE key = 'schema'").run()
+    // Backups of earlier versions carry no checksum (#18).
+    o.prepare("DELETE FROM backup_meta WHERE key = 'checksum'").run()
     o.close()
     expect(await backups.restore(ctx, olderName)).toMatchObject({ ok: true })
     expect(Number((live().prepare("PRAGMA user_version").get() as { user_version: number }).user_version)).toBe(
