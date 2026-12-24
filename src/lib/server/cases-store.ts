@@ -97,6 +97,12 @@ const caseOf = (db: Database, row: CaseRow) => withResults(db, [toCase(row)])[0]
 const now = () => new Date().toISOString()
 
 const caseGone = (): Failure => ({ ok: false, status: 404, error: CASE_MESSAGES.caseGone })
+/** One of several selected cases is gone: nothing happened to any of them (EC-2, EC-5). */
+const someCaseGone = (done: "moved" | "deleted"): Failure => ({
+  ok: false,
+  status: 404,
+  error: `One of the selected cases no longer exists. Nothing was ${done}.`,
+})
 
 function isUniqueViolation(error: unknown, column: string): boolean {
   return (
@@ -297,7 +303,7 @@ export function moveCases(
       return { ok: false, status: 400, error: CASE_MESSAGES.otherProject } as const
     }
     const rows = casesInMilestone(db, sourceMilestoneId, caseIds)
-    if (!rows) return caseGone()
+    if (!rows) return caseIds.length === 1 ? caseGone() : someCaseGone("moved")
     const taken = db.prepare("SELECT 1 FROM test_cases WHERE milestone_id = ? AND case_key = ?")
     const conflicts = rows.filter((r) => taken.get(targetMilestoneId, r.case_key))
     if (conflicts.length > 0) {
@@ -325,16 +331,7 @@ export function deleteCases(
     const writable = requireWritableMilestone(db, milestoneId)
     if (!writable.ok) return writable
     const rows = casesInMilestone(db, milestoneId, caseIds)
-    if (!rows) {
-      return {
-        ok: false,
-        status: 404,
-        error:
-          caseIds.length === 1
-            ? CASE_MESSAGES.caseGone
-            : "One of the selected cases no longer exists. Nothing was deleted.",
-      } as const
-    }
+    if (!rows) return caseIds.length === 1 ? caseGone() : someCaseGone("deleted")
     const remove = db.prepare("DELETE FROM test_cases WHERE id = ?")
     for (const r of rows) remove.run(r.id)
     return { ok: true, value: { deleted: rows.length } }
