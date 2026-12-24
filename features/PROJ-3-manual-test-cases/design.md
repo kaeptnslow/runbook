@@ -93,3 +93,17 @@ Ja, weil Fälle dauerhaft gespeichert werden und Eindeutigkeit, Grenzen, Schreib
 - **Anfragekennzeichen gegen doppeltes Anlegen** | **Alternative:** nur gesperrter Knopf | **Abwägung:** Der Knopf allein schützt nicht vor zwei Fenstern oder einer wiederholten Anfrage bei schlechter Verbindung; das Kennzeichen kostet eine Spalte. (2026-12-24)
 - **Änderungsstand statt Zeitvergleich für EC-1** | **Alternative:** Zeitpunkt der letzten Änderung vergleichen | **Abwägung:** Ein Zähler ist eindeutig, auch wenn zwei Änderungen in derselben Millisekunde ankommen. (2026-12-24)
 - **Bearbeitungselemente im abgeschlossenen Meilenstein ausblenden** | **Alternative:** sichtbar lassen und beim Klick den Grund nennen (wie „Rename" in PROJ-2) | **Abwägung:** Kästchen und „Edit" an jeder Zeile wären reine Hindernisse; der Hinweis oben auf der Seite erklärt den Schreibschutz, der Server lehnt trotzdem ab. (2026-12-24)
+
+## Umsetzung
+- **Datenhaltung:** neue Versionsstufe in `src/lib/server/database.ts` (Tabelle `test_cases`, Zähler `next_case_number` je Projekt). Alle Regeln in `src/lib/server/cases-store.ts`: automatische Kennung, eindeutige Kennung je Meilenstein, Anfragekennzeichen (EC-3), Änderungsstand (EC-1), Anleitungsstand (AC-14), Verschieben und Löschen als eine Einheit mit Schreibschutz. `milestone-content.ts` zählt jetzt die Fälle (alle „Open").
+- **Regeln ohne Ein-/Ausgabe:** `src/lib/cases.rules.ts` (Grenzen, Normalisierung, Gruppierung, Erkennen geänderter Anleitung, Links), `src/lib/cases.schema.ts` (Anfragen).
+- **Schnittstelle:** `POST`/`DELETE /api/milestones/[id]/cases`, `POST /api/milestones/[id]/cases/move`, `PATCH /api/cases/[id]`. Für Fälle gilt 1 MB als Obergrenze der Anfrage, für Verschieben und Löschen 64 KB.
+- **Oberfläche:** `src/features/cases/` (Liste, Dialog, Verschieben/Löschen, Details), `src/components/linked-text.tsx` für Texte mit Links.
+
+### Abweichungen und Ergänzungen
+- **Fallzeile (PROJ-1):** neue optionale Plätze `leading`, `badge`, `trailing`, `details` und `ratings={false}`. Ohne diese Angaben sieht sie aus wie bisher (Design-System-Seite unverändert).
+- **Feldfehler der Schnittstelle:** verschachtelte Felder heißen jetzt z. B. `steps.2.action`. Bisher wurden nur `name` und `id` übernommen; die übrigen Meldungen kommen jetzt ebenfalls am Feld an.
+- **Erster Schritt:** Ein neuer Fall öffnet mit einem leeren Schritt; leere Schritte werden beim Speichern weggelassen.
+- **Leere Liste im abgeschlossenen Meilenstein:** „No cases yet" ohne „Add case".
+- **Kennungen:** eigene Kennungen ohne Rand-Leerzeichen, Groß- und Kleinschreibung zählt; Zeilenumbrüche und unsichtbare Zeichen sind nicht erlaubt.
+- **Verlassen der Seite** mit ungespeicherter Eingabe fragt über den Browser nach (EC-8).
