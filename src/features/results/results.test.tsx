@@ -119,14 +119,14 @@ describe("rating in the list", () => {
     list([item({ title: "Open one" }), item({ title: "Bad one", status: "failed", result: result() })])
     expect(screen.getByRole("button", { name: /^All\s*2$/ })).toHaveAttribute("aria-pressed", "true")
     fireEvent.click(screen.getByRole("button", { name: /^Open\s*1$/ }))
-    expect(screen.queryByRole("button", { name: "Bad one", exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Bad one$/ })).not.toBeInTheDocument()
     fetchMock.mockReturnValueOnce(reply(201, { result: result({ id: 20, status: "passed" }) }))
     fireEvent.click(screen.getByRole("button", { name: 'Mark "Open one" as passed' }))
     await screen.findByRole("button", { name: "Undo" })
-    expect(screen.getByRole("button", { name: "Open one", exact: true })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Open one$/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /^Open\s*0$/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /^Open\s*0$/ }))
-    expect(screen.queryByRole("button", { name: "Open one", exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Open one$/ })).not.toBeInTheDocument()
   })
 
   it("AC-14: the confirmation names tests and tasks apart", () => {
