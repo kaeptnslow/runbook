@@ -1,0 +1,12 @@
+{
+  "install": "npm ci",
+  "dev": "npm run dev -- -p ${PORT:-3000} -H 0.0.0.0",
+  "preview": "npm run build && npm run start -- -p ${PORT:-3000} -H 0.0.0.0",
+  "checks": {
+    "lint": "npm run lint",
+    "typecheck": "npm run typecheck",
+    "structure": "npm run check:structure",
+    "test": "npm test",
+    "build": "npm run build"
+  }
+}

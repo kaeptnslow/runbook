@@ -18,17 +18,28 @@
     "packageManager": "npm"
   },
   "commands": {
-    "dev": null,
-    "build": null,
-    "test": null,
-    "lint": null,
-    "check": null
+    "dev": "npm run dev",
+    "build": "npm run build",
+    "test": "npm test",
+    "lint": "npm run lint",
+    "typecheck": "npm run typecheck",
+    "structure": "npm run check:structure",
+    "check": "npm run check"
   },
   "checkLayers": [],
-  "checkCoverage": null,
+  "checkCoverage": {
+    "primary": [
+      "lint",
+      "typecheck",
+      "structure",
+      "test",
+      "build"
+    ],
+    "layers": {}
+  },
   "probe": {
-    "kind": null,
-    "baseUrl": null
+    "kind": "http",
+    "baseUrl": "http://localhost:3000"
   },
   "layers": [],
   "law": null,

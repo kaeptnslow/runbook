@@ -32,14 +32,14 @@ specialist guidance in `docs/kit/guides/` and matching `docs/stacks/` packs is r
 
 ## How This Project Runs
 
-_Recorded by `/init` on 2026-12-24. Commands and probe are unknown until the app scaffold exists; do not guess them._
+_Recorded by `/init` on 2026-12-24._
 
 - **Platform:** web
 - **Stack:** Next.js, SQLite, shadcn/ui, Vitest, Playwright, npm; deploy as one Docker container
-- **Start:** not recorded yet (no app code)
-- **Verify:** not recorded yet (no app code)
+- **Start:** `npm run dev`
+- **Verify:** HTTP, `http://localhost:3000`
 - **Layers:** none
-- **Closing check:** not recorded yet (no app code)
+- **Closing check:** `npm run check` (lint, typecheck, structure, test, build)
 - **Quality:** standard
 
 ## Product Context
