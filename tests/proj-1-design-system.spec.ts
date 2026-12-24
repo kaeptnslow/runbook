@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test"
 
+// Since PROJ-2 the theme switch and the "Design System" link live in the navigation,
+// which phones open with the menu button.
+async function openNavigation(page: import("@playwright/test").Page) {
+  const menu = page.getByRole("button", { name: "Open navigation" })
+  if (await menu.isVisible()) await menu.click()
+}
+
 // PROJ-1 Design System — critical browser journeys. Run with `npm run test:e2e`.
 
 test.describe("PROJ-1 design system", () => {
@@ -19,6 +26,7 @@ test.describe("PROJ-1 design system", () => {
   test("AC-6: System is preselected and follows the device live", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" })
     await page.goto("/")
+    await openNavigation(page)
     await expect(page.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "true")
     await expect(page.locator("html")).not.toHaveClass(/dark/)
     await page.emulateMedia({ colorScheme: "dark" })
@@ -28,6 +36,7 @@ test.describe("PROJ-1 design system", () => {
   test("AC-7: Dark survives a reload and is set before the first paint", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" })
     await page.goto("/")
+    await openNavigation(page)
     await page.getByRole("button", { name: "Dark" }).click()
     await page.addInitScript(() => {
       document.addEventListener("DOMContentLoaded", () => {
@@ -37,6 +46,7 @@ test.describe("PROJ-1 design system", () => {
     })
     await page.reload()
     expect(await page.evaluate(() => (window as unknown as { firstDark: boolean }).firstDark)).toBe(true)
+    await openNavigation(page)
     await expect(page.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true")
   })
 
@@ -45,6 +55,7 @@ test.describe("PROJ-1 design system", () => {
     await page.goto("/")
     await page.evaluate(() => localStorage.setItem("runbook-theme", "purple"))
     await page.reload()
+    await openNavigation(page)
     await expect(page.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "true")
     await expect(page.locator("html")).not.toHaveClass(/dark|purple/)
   })

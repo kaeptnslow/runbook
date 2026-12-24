@@ -5,7 +5,8 @@ import { openDatabase, type Database } from "./database"
 
 /** Folder for the database (and later the screenshots). Mounted as a volume in the container. */
 export function dataDirectory(): string {
-  return resolve(process.env.RUNBOOK_DATA_DIR || join(process.cwd(), "data"))
+  // Runtime location, not part of the build output.
+  return resolve(/*turbopackIgnore: true*/ process.env.RUNBOOK_DATA_DIR || join(process.cwd(), "data"))
 }
 
 const globalStore = globalThis as typeof globalThis & { __runbookDb?: Database }

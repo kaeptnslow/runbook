@@ -15,7 +15,6 @@ export function normalizeName(name: string): string {
 export function nameProblem(name: string): string | null {
   if (name.length === 0) return "Enter a name"
   if (nameLength(name) > NAME_MAX) return `Use at most ${NAME_MAX} characters`
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(name)) return "Line breaks and control characters are not allowed"
   return null
 }
