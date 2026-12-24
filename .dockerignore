@@ -1,0 +1,29 @@
+# Never in the image: local data, backups, env files, version history, packages of this machine
+data/
+backups/
+.env
+.env.*
+.git
+.gitignore
+node_modules
+.next
+out
+build
+
+# Test output
+coverage
+test-results
+playwright-report
+blob-report
+*.tsbuildinfo
+next-env.d.ts
+
+# Local tools and logs
+.claude/settings.local.json
+.vscode
+.idea
+.DS_Store
+npm-debug.log*
+Dockerfile
+compose.yaml
+.dockerignore
