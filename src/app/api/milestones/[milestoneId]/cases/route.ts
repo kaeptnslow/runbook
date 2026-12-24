@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/server/db"
+import { getDb, removeOrphanScreenshots } from "@/lib/server/db"
 import { CASE_BODY_BYTES, notFound, parseMilestoneId, readBody, respond } from "@/lib/server/api"
 import { createCase, deleteCases } from "@/lib/server/cases-store"
 import { MESSAGES } from "@/lib/server/store"
@@ -21,5 +21,7 @@ export async function DELETE(request: Request, ctx: Ctx) {
   if (!body.ok) return body.response
   const id = parseMilestoneId((await ctx.params).milestoneId)
   if (id === null) return notFound(MESSAGES.milestoneNotFound)
-  return respond(deleteCases(getDb(), id, body.data.caseIds))
+  const result = deleteCases(getDb(), id, body.data.caseIds)
+  if (result.ok) removeOrphanScreenshots()
+  return respond(result)
 }

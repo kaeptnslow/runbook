@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/server/db"
+import { getDb, removeOrphanScreenshots } from "@/lib/server/db"
 import { notFound, parseMilestoneId, readBody, respond } from "@/lib/server/api"
 import { deleteMilestone, MESSAGES, renameMilestone } from "@/lib/server/store"
 import { deleteMilestoneSchema, renameSchema } from "@/lib/projects.schema"
@@ -16,5 +16,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/milestone
   if (!body.ok) return body.response
   const id = parseMilestoneId((await ctx.params).milestoneId)
   if (id === null) return notFound(MESSAGES.milestoneNotFound)
-  return respond(deleteMilestone(getDb(), id, body.data.expected))
+  const result = deleteMilestone(getDb(), id, body.data.expected)
+  if (result.ok) removeOrphanScreenshots()
+  return respond(result)
 }

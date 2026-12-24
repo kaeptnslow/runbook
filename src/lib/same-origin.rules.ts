@@ -13,12 +13,24 @@ export type WriteRequestInfo = {
   contentType: string | null
   /** Extra host names from RUNBOOK_ALLOWED_HOSTS, e.g. an internal DNS name. */
   allowedHosts?: readonly string[]
+  /**
+   * Content types the endpoint accepts, JSON by default. Only types that browsers refuse to send
+   * cross-site without asking first may be listed (PROJ-4: PNG, JPEG, WebP uploads).
+   */
+  acceptedTypes?: readonly string[]
 }
 
 export type WriteCheck = { ok: true } | { ok: false; status: 403 | 415; error: string }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 const FOREIGN = "Requests from other websites are not allowed."
+const UNSUPPORTED_TYPE = "Only PNG, JPEG and WebP images can be added."
+const FORM_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"]
+
+/** Types a foreign page could send without a preflight are never accepted (see acceptedTypes). */
+export function safeAcceptedTypes(types: readonly string[]): string[] {
+  return types.map((t) => t.toLowerCase()).filter((t) => !FORM_TYPES.includes(t))
+}
 const LOCAL_SUFFIXES = [".localhost", ".local", ".lan", ".home", ".internal", ".home.arpa"]
 
 function hostnameOf(host: string): string {
@@ -75,10 +87,16 @@ export function checkWriteRequest(info: WriteRequestInfo): WriteCheck {
     }
   }
 
-  // Only JSON: plain HTML forms of other pages cannot send it without the browser asking first.
+  // Only JSON (or the listed image types): plain HTML forms of other pages cannot send them
+  // without the browser asking first.
   const type = (info.contentType ?? "").split(";")[0].trim().toLowerCase()
-  if (type !== "application/json") {
-    return { ok: false, status: 415, error: "Send the request as JSON." }
+  const accepted = info.acceptedTypes ? safeAcceptedTypes(info.acceptedTypes) : ["application/json"]
+  if (!accepted.includes(type)) {
+    return {
+      ok: false,
+      status: 415,
+      error: info.acceptedTypes ? UNSUPPORTED_TYPE : "Send the request as JSON.",
+    }
   }
   return { ok: true }
 }

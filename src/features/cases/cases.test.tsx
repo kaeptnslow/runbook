@@ -34,6 +34,8 @@ const item = (over: Partial<CaseView> = {}): CaseView => ({
   revision: 1,
   instructionsRevision: 1,
   status: "open",
+  result: null,
+  changed: false,
   ...over,
 })
 
