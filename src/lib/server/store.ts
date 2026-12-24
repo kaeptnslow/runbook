@@ -33,6 +33,14 @@ export type Failure =
   | { ok: false; status: 409; error: string; code: "duplicate"; fieldErrors: FieldErrors }
   | { ok: false; status: 409; error: string; code: "completed" }
   | { ok: false; status: 409; error: string; code: "confirm"; counts: Record<string, number> }
+  | { ok: false; status: 409; error: string; code: "stale"; current: unknown }
+  | {
+      ok: false
+      status: 409
+      error: string
+      code: "conflict"
+      cases: { id: number; title: string; key: string }[]
+    }
 
 export type Result<T> = { ok: true; value: T } | Failure
 

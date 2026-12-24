@@ -1,0 +1,294 @@
+import {
+  autoCaseKey,
+  groupKey,
+  instructionsChanged,
+  sameContent,
+  type CaseInput,
+  type CaseKind,
+  type CaseStep,
+  type CaseView,
+} from "../cases.rules"
+import { transaction, type Database } from "./database"
+import { requireWritableMilestone, type Failure, type Result } from "./store"
+
+/** Data access and rules for manual test cases (PROJ-3). Every rule is enforced here. */
+
+export const CASE_MESSAGES = {
+  caseGone: "This case no longer exists",
+  keyInUse: "This ID is already used in this milestone",
+  stale: "This case was changed in another window. Load the latest version to continue.",
+  sameMilestone: "Choose another milestone",
+  otherProject: "Cases can only be moved within the same project",
+  targetGone: "The target milestone no longer exists",
+} as const
+
+type CaseRow = {
+  id: number
+  milestone_id: number
+  kind: CaseKind
+  title: string
+  group_name: string
+  preparation: string
+  steps: string
+  criterion: string
+  test_account: string
+  case_key: string
+  revision: number
+  instructions_revision: number
+}
+
+const COLUMNS =
+  "id, milestone_id, kind, title, group_name, preparation, steps, criterion, test_account, case_key, revision, instructions_revision"
+
+function parseSteps(json: string): CaseStep[] {
+  try {
+    const value = JSON.parse(json) as unknown
+    if (!Array.isArray(value)) return []
+    return value.map((s: { action?: unknown; expected?: unknown }) => ({
+      action: typeof s?.action === "string" ? s.action : "",
+      expected: typeof s?.expected === "string" ? s.expected : "",
+    }))
+  } catch {
+    return []
+  }
+}
+
+const toCase = (row: CaseRow): CaseView => ({
+  id: row.id,
+  milestoneId: row.milestone_id,
+  kind: row.kind,
+  title: row.title,
+  group: row.group_name,
+  preparation: row.preparation,
+  steps: parseSteps(row.steps),
+  criterion: row.criterion,
+  testAccount: row.test_account,
+  key: row.case_key,
+  revision: row.revision,
+  instructionsRevision: row.instructions_revision,
+  status: "open",
+})
+
+const now = () => new Date().toISOString()
+
+const caseGone = (): Failure => ({ ok: false, status: 404, error: CASE_MESSAGES.caseGone })
+
+function isUniqueViolation(error: unknown, column: string): boolean {
+  return error instanceof Error && /UNIQUE constraint failed/i.test(error.message) && error.message.includes(column)
+}
+
+function getCaseRow(db: Database, id: number): CaseRow | undefined {
+  return db.prepare(`SELECT ${COLUMNS} FROM test_cases WHERE id = ?`).get(id) as CaseRow | undefined
+}
+
+export function getCase(db: Database, id: number): CaseView | null {
+  const row = getCaseRow(db, id)
+  return row ? toCase(row) : null
+}
+
+/** All cases of a milestone in the order of creation (AC-7). */
+export function listCases(db: Database, milestoneId: number): CaseView[] {
+  return (
+    db
+      .prepare(`SELECT ${COLUMNS} FROM test_cases WHERE milestone_id = ? ORDER BY id`)
+      .all(milestoneId) as CaseRow[]
+  ).map(toCase)
+}
+
+/** Next free "case-<n>" in the project; skips numbers a custom key already uses (AC-5). */
+function nextAutoKey(db: Database, projectId: string): string {
+  const { next_case_number: start } = db
+    .prepare("SELECT next_case_number FROM projects WHERE id = ?")
+    .get(projectId) as { next_case_number: number }
+  const used = db.prepare(
+    "SELECT 1 FROM test_cases c JOIN milestones m ON m.id = c.milestone_id WHERE m.project_id = ? AND c.case_key = ? LIMIT 1",
+  )
+  let n = start
+  while (used.get(projectId, autoCaseKey(n))) n++
+  db.prepare("UPDATE projects SET next_case_number = ? WHERE id = ?").run(n + 1, projectId)
+  return autoCaseKey(n)
+}
+
+const duplicateKey = (): Failure => ({
+  ok: false,
+  status: 409,
+  code: "duplicate",
+  error: CASE_MESSAGES.keyInUse,
+  fieldErrors: { key: CASE_MESSAGES.keyInUse },
+})
+
+/** Creates a case in an open milestone; the same request ID never creates a second one (EC-3). */
+export function createCase(
+  db: Database,
+  milestoneId: number,
+  input: CaseInput & { key: string; requestId?: string },
+): Result<CaseView> {
+  return transaction(db, () => {
+    if (input.requestId) {
+      const existing = db
+        .prepare(`SELECT ${COLUMNS} FROM test_cases WHERE create_token = ?`)
+        .get(input.requestId) as CaseRow | undefined
+      if (existing) return { ok: true, value: toCase(existing) }
+    }
+    const writable = requireWritableMilestone(db, milestoneId)
+    if (!writable.ok) return writable
+    const key = input.key !== "" ? input.key : nextAutoKey(db, writable.value.projectId)
+    const created = now()
+    try {
+      const result = db
+        .prepare(
+          `INSERT INTO test_cases (milestone_id, kind, title, group_name, group_key, preparation, steps,
+            criterion, test_account, case_key, create_token, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          milestoneId,
+          input.kind,
+          input.title,
+          input.group,
+          groupKey(input.group),
+          input.preparation,
+          JSON.stringify(input.steps),
+          input.criterion,
+          input.testAccount,
+          key,
+          input.requestId ?? null,
+          created,
+          created,
+        )
+      return { ok: true, value: toCase(getCaseRow(db, Number(result.lastInsertRowid))!) }
+    } catch (error) {
+      if (isUniqueViolation(error, "case_key")) return duplicateKey()
+      throw error
+    }
+  })
+}
+
+/**
+ * Changes everything but the key (AC-13). Without a difference nothing changes (AC-16). A save
+ * based on an older revision is refused and returns the current case (EC-1). The instructions
+ * revision only rises when preparation, steps or expected results change (AC-14, AC-15).
+ */
+export function updateCase(
+  db: Database,
+  caseId: number,
+  input: CaseInput & { expectedRevision: number },
+): Result<CaseView> {
+  return transaction(db, () => {
+    const row = getCaseRow(db, caseId)
+    if (!row) return caseGone()
+    const writable = requireWritableMilestone(db, row.milestone_id)
+    if (!writable.ok) return writable
+    const current = toCase(row)
+    if (sameContent(current, input)) return { ok: true, value: current }
+    if (row.revision !== input.expectedRevision) {
+      return { ok: false, status: 409, code: "stale", error: CASE_MESSAGES.stale, current }
+    }
+    const changed = instructionsChanged(current, input)
+    db.prepare(
+      `UPDATE test_cases SET kind = ?, title = ?, group_name = ?, group_key = ?, preparation = ?, steps = ?,
+        criterion = ?, test_account = ?, revision = revision + 1,
+        instructions_revision = instructions_revision + ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(
+      input.kind,
+      input.title,
+      input.group,
+      groupKey(input.group),
+      input.preparation,
+      JSON.stringify(input.steps),
+      input.criterion,
+      input.testAccount,
+      changed ? 1 : 0,
+      now(),
+      caseId,
+    )
+    return { ok: true, value: toCase(getCaseRow(db, caseId)!) }
+  })
+}
+
+/** All requested cases, or a failure when one of them is no longer in the milestone (EC-2). */
+function casesInMilestone(db: Database, milestoneId: number, caseIds: readonly number[]) {
+  const rows = caseIds.map((id) => getCaseRow(db, id))
+  if (rows.some((r) => !r || r.milestone_id !== milestoneId)) return null
+  return rows as CaseRow[]
+}
+
+/**
+ * Moves cases with content, key and everything attached to them into another open milestone of
+ * the same project, all or none (AC-17, AC-18, EC-4, EC-5).
+ */
+export function moveCases(
+  db: Database,
+  sourceMilestoneId: number,
+  caseIds: readonly number[],
+  targetMilestoneId: number,
+): Result<{ moved: number }> {
+  return transaction(db, () => {
+    const source = requireWritableMilestone(db, sourceMilestoneId)
+    if (!source.ok) return source
+    if (targetMilestoneId === sourceMilestoneId) {
+      return { ok: false, status: 400, error: CASE_MESSAGES.sameMilestone } as const
+    }
+    const target = requireWritableMilestone(db, targetMilestoneId)
+    if (!target.ok) {
+      return target.status === 404
+        ? ({ ok: false, status: 404, error: CASE_MESSAGES.targetGone } as const)
+        : target
+    }
+    if (target.value.projectId !== source.value.projectId) {
+      return { ok: false, status: 400, error: CASE_MESSAGES.otherProject } as const
+    }
+    const rows = casesInMilestone(db, sourceMilestoneId, caseIds)
+    if (!rows) return caseGone()
+    const taken = db.prepare("SELECT 1 FROM test_cases WHERE milestone_id = ? AND case_key = ?")
+    const conflicts = rows.filter((r) => taken.get(targetMilestoneId, r.case_key))
+    if (conflicts.length > 0) {
+      return {
+        ok: false,
+        status: 409,
+        code: "conflict",
+        error: `${conflicts.length === 1 ? "This case has an ID" : "These cases have IDs"} that already exist in “${target.value.name}”. Nothing was moved: ${conflicts.map((c) => `${c.title} (${c.case_key})`).join(", ")}`,
+        cases: conflicts.map((c) => ({ id: c.id, title: c.title, key: c.case_key })),
+      }
+    }
+    const move = db.prepare("UPDATE test_cases SET milestone_id = ? WHERE id = ?")
+    for (const r of rows) move.run(targetMilestoneId, r.id)
+    return { ok: true, value: { moved: rows.length } }
+  })
+}
+
+/** Deletes cases with everything attached to them, all or none (AC-19, EC-5). */
+export function deleteCases(
+  db: Database,
+  milestoneId: number,
+  caseIds: readonly number[],
+): Result<{ deleted: number }> {
+  return transaction(db, () => {
+    const writable = requireWritableMilestone(db, milestoneId)
+    if (!writable.ok) return writable
+    const rows = casesInMilestone(db, milestoneId, caseIds)
+    if (!rows) {
+      return {
+        ok: false,
+        status: 404,
+        error:
+          caseIds.length === 1
+            ? CASE_MESSAGES.caseGone
+            : "One of the selected cases no longer exists. Nothing was deleted.",
+      } as const
+    }
+    const remove = db.prepare("DELETE FROM test_cases WHERE id = ?")
+    for (const r of rows) remove.run(r.id)
+    return { ok: true, value: { deleted: rows.length } }
+  })
+}
+
+/** Other open milestones of the project, newest first, as move targets (AC-17, EC-9). */
+export function moveTargets(db: Database, projectId: string, exceptMilestoneId: number) {
+  return db
+    .prepare(
+      "SELECT id, name FROM milestones WHERE project_id = ? AND status = 'open' AND id != ? ORDER BY id DESC",
+    )
+    .all(projectId, exceptMilestoneId) as { id: number; name: string }[]
+}
