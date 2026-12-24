@@ -1,6 +1,6 @@
 import type { z } from "zod"
 import { fieldErrorsOf } from "../projects.schema"
-import { checkWriteRequest } from "../same-origin.rules"
+import { checkWriteRequest, parseAllowedHosts } from "../same-origin.rules"
 import type { Result } from "./store"
 
 /** Shared plumbing for the write endpoints under /api. */
@@ -19,9 +19,14 @@ export function rejectForeignWrite(request: Request): Response | null {
     host: h.get("host"),
     forwardedHost: h.get("x-forwarded-host"),
     contentType: h.get("content-type"),
+    allowedHosts: parseAllowedHosts(process.env.RUNBOOK_ALLOWED_HOSTS),
   })
   return check.ok ? null : json({ error: check.error }, check.status)
 }
+
+/** Names and confirmations are tiny; anything bigger is refused before it is parsed. */
+const MAX_BODY_BYTES = 16 * 1024
+const tooLarge = () => json({ error: "The request is too large." }, 413)
 
 /** Guards the request and parses the JSON body with the schema. */
 export async function readBody<S extends z.ZodType>(
@@ -30,11 +35,22 @@ export async function readBody<S extends z.ZodType>(
 ): Promise<{ ok: true; data: z.output<S> } | { ok: false; response: Response }> {
   const rejected = rejectForeignWrite(request)
   if (rejected) return { ok: false, response: rejected }
-  let raw: unknown
+  const declared = Number(request.headers.get("content-length") ?? 0)
+  if (declared > MAX_BODY_BYTES) return { ok: false, response: tooLarge() }
+  let text: string
   try {
-    raw = await request.json()
+    text = await request.text()
   } catch {
-    return { ok: false, response: json({ error: "The request body is not valid JSON." }, 400) }
+    return { ok: false, response: json({ error: "The request body could not be read." }, 400) }
+  }
+  if (text.length > MAX_BODY_BYTES) return { ok: false, response: tooLarge() }
+  let raw: unknown = {}
+  if (text.trim() !== "") {
+    try {
+      raw = JSON.parse(text)
+    } catch {
+      return { ok: false, response: json({ error: "The request body is not valid JSON." }, 400) }
+    }
   }
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {

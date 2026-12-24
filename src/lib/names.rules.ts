@@ -15,11 +15,16 @@ export function normalizeName(name: string): string {
 export function nameProblem(name: string): string | null {
   if (name.length === 0) return "Enter a name"
   if (nameLength(name) > NAME_MAX) return `Use at most ${NAME_MAX} characters`
-  if (/[\u0000-\u001f\u007f]/.test(name)) return "Line breaks and control characters are not allowed"
+  // Control, format (e.g. zero-width space, direction overrides) and line/paragraph separators.
+  // The zero-width joiner stays allowed, it is part of many emoji.
+  if (/(?!\u200d)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name)) {
+    return "Line breaks, control and invisible characters are not allowed"
+  }
   return null
 }
 
 /** Key for "the same name in another spelling": "Beta" and "BETA" collide (AC-7). */
 export function nameKey(name: string): string {
-  return normalizeName(name).toLocaleLowerCase("en")
+  // Upper then lower case folds special cases too: "Straße" and "STRASSE" collide.
+  return normalizeName(name).toLocaleUpperCase("en").toLocaleLowerCase("en")
 }

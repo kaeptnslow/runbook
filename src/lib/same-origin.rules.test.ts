@@ -1,10 +1,10 @@
-import { checkWriteRequest, type WriteRequestInfo } from "./same-origin.rules"
+import { checkWriteRequest, isLocalHost, parseAllowedHosts, type WriteRequestInfo } from "./same-origin.rules"
 
 const base: WriteRequestInfo = {
   method: "POST",
-  origin: "http://runbook.test:3000",
+  origin: "http://runbook.lan:3000",
   secFetchSite: "same-origin",
-  host: "runbook.test:3000",
+  host: "runbook.lan:3000",
   forwardedHost: null,
   contentType: "application/json",
 }
@@ -21,7 +21,9 @@ describe("checkWriteRequest (AC-21)", () => {
   })
   it.each([
     ["foreign origin", { origin: "http://evil.test" }],
-    ["same host, other port", { origin: "http://runbook.test:4000" }],
+    ["same host, other port", { origin: "http://runbook.lan:4000" }],
+    ["DNS rebinding", { host: "evil.example:3000", origin: "http://evil.example:3000" }],
+    ["DNS rebinding without Origin", { host: "evil.example", origin: null, secFetchSite: null }],
     ["opaque origin", { origin: "null" }],
     ["cross-site marker", { secFetchSite: "cross-site" }],
     ["same-site marker", { secFetchSite: "same-site", origin: null }],
@@ -35,7 +37,22 @@ describe("checkWriteRequest (AC-21)", () => {
   })
   it("uses the forwarded host behind a reverse proxy", () => {
     expect(
-      checkWriteRequest({ ...base, host: "app:3000", forwardedHost: "runbook.test:3000" }).ok,
+      checkWriteRequest({ ...base, host: "app:3000", forwardedHost: "runbook.lan:3000" }).ok,
     ).toBe(true)
+  })
+})
+
+describe("isLocalHost (AC-21, DNS rebinding)", () => {
+  it.each(["localhost:3000", "127.0.0.1", "192.168.1.20:3000", "[::1]:3000", "runbook", "runbook.lan", "box.local", "app.home.arpa"])(
+    "treats %s as local",
+    (host) => expect(isLocalHost(host)).toBe(true),
+  )
+  it.each(["evil.example", "runbook.example.com:3000", "1.2.3.4.evil.com", ""])("rejects %j", (host) => {
+    expect(isLocalHost(host)).toBe(false)
+  })
+  it("accepts names configured by the operator", () => {
+    const allowed = parseAllowedHosts(" runbook.example.com , other.example:8080 ")
+    expect(isLocalHost("runbook.example.com:3000", allowed)).toBe(true)
+    expect(isLocalHost("other.example", allowed)).toBe(true)
   })
 })

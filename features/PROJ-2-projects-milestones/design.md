@@ -78,3 +78,25 @@ Ja, weil Projekte und Meilensteine dauerhaft gespeichert werden und Regeln (eind
 - **Herkunftsprüfung in jeder ändernden Adresse** | **Alternative:** zentral im Proxy von Next.js | **Abwägung:** Prüfung direkt an der Stelle, die ändert, kann nicht umgangen werden; der zusätzliche Aufruf pro Adresse ist klein. (2026-12-24)
 - **Navigation auf jeder Seite, auch dem Design System** | **Alternative:** Design System ohne Rahmen | **Abwägung:** AC-17 verlangt die Navigation auf jeder Seite. Umschalter und Link „Design System" ziehen von der alten Startseite in die Navigation, die Tests der Startseite werden entsprechend angepasst. (2026-12-24)
 - **Bestätigung über mitgeschickte Zahlen** | **Alternative:** Sperre während die Rückfrage offen ist | **Abwägung:** Ohne Sperre bleibt alles einfach, und neue Inhalte werden trotzdem nie unbemerkt mitgelöscht oder mitabgeschlossen (EC-4). (2026-12-24)
+
+## Umsetzung
+- **Datenhaltung:** `src/lib/server/database.ts` (Schema mit Versionsnummer, Einheiten mit `BEGIN IMMEDIATE`), `src/lib/server/db.ts` (eine Verbindung je Prozess, Datei `runbook.db` in `RUNBOOK_DATA_DIR`, sonst `data/`), `src/lib/server/store.ts` (alle Regeln: eindeutige ID, Name je Projekt ohne Rücksicht auf Groß-/Kleinschreibung, Schreibschutz, Bestätigungen mit erwarteten Zahlen).
+- **Inhalt von Meilensteinen:** `src/lib/server/milestone-content.ts` liefert bis PROJ-3/PROJ-6 nur Nullen. Dort tragen die Folge-Features ihre Zahlen ein; `requireWritableMilestone` in `store.ts` ist die Schreibschutz-Prüfung für deren Schreibzugriffe.
+- **Regeln ohne Ein-/Ausgabe:** `src/lib/slug.rules.ts` (ID-Vorschlag und -Prüfung), `src/lib/names.rules.ts` (Namen), `src/lib/projects.schema.ts` (Zod-Schemas der Anfragen), `src/lib/same-origin.rules.ts` (Schutz vor fremden Webseiten).
+- **Schnittstelle:** `src/app/api/projects/…` und `src/app/api/milestones/…`; jede ändernde Adresse ruft zuerst die Herkunftsprüfung auf (`src/lib/server/api.ts`).
+- **Oberfläche:** Seiten unter `src/app/` (`page.tsx`, `projects/[projectId]/…`, `not-found.tsx`, `loading.tsx`, `error.tsx`), Bausteine unter `src/features/projects/`, Navigation unter `src/features/navigation/`, Seitenkopf `src/components/page-header.tsx`.
+
+### Abweichungen und Ergänzungen
+- **Rahmen auf jeder Seite:** Die Navigation liegt im Root-Layout und damit auch auf der Design-System-Seite. Deren eigener Umschalter bleibt erhalten. Die frühere Startseite (Titel, Umschalter, Link) ist durch die Projektübersicht ersetzt; Umschalter und Link „Design System" stehen jetzt unten in der Navigation. Der Test der Startseite und die PROJ-1-Browsertests (Navigation am Handy erst öffnen) wurden entsprechend angepasst.
+- **Fallzeile (PROJ-1) richtet sich nach der eigenen Breite:** Mit der Navigation sind die Fassungen auf der Design-System-Seite schmaler. Die Fallzeile ordnet Titel und Bewertungsknöpfe deshalb nach der Breite ihres Bereichs statt nach der Fensterbreite an, sonst wurde der Titel zusammengedrückt.
+- **Abgeschlossene Meilensteine:** „Rename" und „Delete" bleiben sichtbar; ein Klick nennt den Grund („This milestone is completed. Reopen it to make changes.") statt still deaktiviert zu sein (AC-10, AC-13). Die Meilensteinseite zeigt zusätzlich einen Hinweis.
+- **Projekt ohne offene, aber mit abgeschlossenen Meilensteinen:** Auf der Startseite steht „No open milestones." mit „Create milestone".
+- **Nach dem Anlegen eines Projekts** öffnet sich dessen Seite, damit die ID gleich kopiert werden kann.
+- **Typen für Node:** `@types/node` auf Version 24 angehoben, weil Version 20 das eingebaute SQLite-Modul nicht kennt.
+- **Datenordner:** `/data/` steht in `.gitignore`.
+- **Nach der QA ergänzt:**
+  - Sicherheitsheader für alle Seiten (`next.config.ts`): Runbook darf nicht in fremde Seiten eingebettet werden (Schutz gegen untergeschobene Klicks, AC-21).
+  - Schutz gegen DNS-Rebinding: Änderungen werden nur angenommen, wenn die Adresse ein lokaler Name ist (localhost, IP-Adresse, Name ohne Punkt, Endungen wie `.lan`, `.local`, `.home.arpa`, `.internal`). Weitere Namen trägt der Betreiber in `RUNBOOK_ALLOWED_HOSTS` ein, durch Kommas getrennt.
+  - Anfragen über 16 KB werden abgelehnt. Ein leerer Body gilt als `{}`.
+  - Namen dürfen keine unsichtbaren Zeichen oder Richtungswechsel enthalten. Der Namensvergleich faltet Sonderfälle mit („Straße" = „STRASSE").
+  - Keine Ladeseite auf oberster Ebene: Sonst antworten gelöschte Links mit Status 200 statt 404. Die Seiten kommen fertig vom Server, deshalb braucht es dort keine Platzhalter.

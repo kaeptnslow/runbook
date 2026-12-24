@@ -184,12 +184,14 @@ export function getMilestone(
 
 /** Numbers a project deletion removes (AC-14). */
 export function projectDeletionCounts(db: Database, projectId: string) {
-  const ids = (
-    db.prepare("SELECT id FROM milestones WHERE project_id = ?").all(projectId) as { id: number }[]
-  ).map((r) => r.id)
+  const rows = db
+    .prepare("SELECT id, status FROM milestones WHERE project_id = ?")
+    .all(projectId) as { id: number; status: MilestoneStatus }[]
+  const ids = rows.map((r) => r.id)
   const content = [...contentOfMilestones(db, ids).values()]
   return {
     milestones: ids.length,
+    completed: rows.filter((r) => r.status === "completed").length,
     cases: content.reduce((sum, c) => sum + c.cases, 0),
     runs: content.reduce((sum, c) => sum + c.runs, 0),
   }

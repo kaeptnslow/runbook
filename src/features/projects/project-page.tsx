@@ -14,7 +14,7 @@ export function ProjectPage({
   counts,
 }: {
   project: ProjectOverview
-  counts: { milestones: number; cases: number; runs: number }
+  counts: { milestones: number; completed: number; cases: number; runs: number }
 }) {
   const hasAny = project.openMilestones.length + project.completedMilestones.length > 0
   return (
@@ -29,7 +29,7 @@ export function ProjectPage({
             <DeleteProjectButton
               projectId={project.id}
               name={project.name}
-              counts={{ ...counts, completed: project.completedMilestones.length }}
+              counts={counts}
             />
             <CreateMilestoneButton projectId={project.id} />
           </>

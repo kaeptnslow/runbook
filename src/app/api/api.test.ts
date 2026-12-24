@@ -11,7 +11,7 @@ const milestone = await import('./milestones/[milestoneId]/route')
 const complete = await import('./milestones/[milestoneId]/complete/route')
 const reopen = await import('./milestones/[milestoneId]/reopen/route')
 
-const HOST = 'runbook.test:3000'
+const HOST = 'runbook.lan:3000'
 function req(method: string, body: unknown, headers: Record<string, string> = {}) {
   return new Request(`http://${HOST}/api/x`, {
     method,
@@ -122,11 +122,25 @@ describe('API: milestones', () => {
   })
 })
 
+describe('API: request body', () => {
+  it('refuses oversized bodies with 413', async () => {
+    const res = await projects.POST(req('POST', { name: 'x'.repeat(20000), id: 'big' }))
+    expect(res.status).toBe(413)
+  })
+  it('accepts an empty body for complete and reopen', async () => {
+    await projects.POST(req('POST', { name: 'Web Shop', id: 'web-shop' }))
+    const created = await milestones.POST(req('POST', { name: 'v1' }), ctx({ projectId: 'web-shop' }))
+    const { id } = await created.json()
+    expect((await complete.POST(req('POST', ''), ctx({ milestoneId: String(id) }))).status).toBe(200)
+  })
+})
+
 describe('API: requests from other websites (AC-21)', () => {
   it.each([
     ['foreign Origin', { origin: 'http://evil.test' }],
     ['cross-site fetch', { 'sec-fetch-site': 'cross-site' }],
     ['form post', { 'content-type': 'application/x-www-form-urlencoded' }],
+    ['DNS rebinding (public host name)', { host: 'evil.example:3000', origin: 'http://evil.example:3000' }],
   ])('rejects %s and changes nothing', async (_label, headers) => {
     await projects.POST(req('POST', { name: 'Web Shop', id: 'web-shop' }))
     const writes = [

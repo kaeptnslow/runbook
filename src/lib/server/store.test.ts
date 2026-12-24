@@ -34,7 +34,7 @@ describe("projects", () => {
     const m = ok(store.createMilestone(db, "web-shop", "v1"))
     ok(store.createMilestone(db, "web-shop", "v2"))
     ok(store.completeMilestone(db, m.id))
-    expect(store.projectDeletionCounts(db, "web-shop")).toEqual({ milestones: 2, cases: 0, runs: 0 })
+    expect(store.projectDeletionCounts(db, "web-shop")).toEqual({ milestones: 2, completed: 1, cases: 0, runs: 0 })
 
     expect(
       store.deleteProject(db, "web-shop", { confirmId: "web-sho", expected: { milestones: 2, cases: 0, runs: 0 } }),

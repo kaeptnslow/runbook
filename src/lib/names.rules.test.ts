@@ -9,10 +9,14 @@ describe("names (AC-2, AC-6, AC-7)", () => {
   it("rejects empty, blank, too long and control characters", () => {
     expect(nameProblem(normalizeName("   "))).toBe("Enter a name")
     expect(nameProblem("x".repeat(81))).toBe("Use at most 80 characters")
-    expect(nameProblem("a\nb")).toEqual(expect.any(String))
+    for (const name of ["a\nb", "\u200b", "a\u0085b", "a\u2028b", "a\u202eevil"]) {
+      expect(nameProblem(name), JSON.stringify(name)).toEqual(expect.any(String))
+    }
+    expect(nameProblem("👩\u200d💻 team")).toBeNull()
   })
   it("compares names regardless of case", () => {
     expect(nameKey("BETA")).toBe(nameKey("beta"))
     expect(nameKey(" Prüfung ")).toBe(nameKey("PRÜFUNG"))
+    expect(nameKey("Straße")).toBe(nameKey("STRASSE"))
   })
 })

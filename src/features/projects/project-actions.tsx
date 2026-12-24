@@ -145,7 +145,7 @@ export function DeleteProjectButton({
       const next = result.body.counts
       setCounts((c) => ({
         milestones: next.milestones ?? c.milestones,
-        completed: c.completed,
+        completed: next.completed ?? c.completed,
         cases: next.cases ?? c.cases,
         runs: next.runs ?? c.runs,
       }))
