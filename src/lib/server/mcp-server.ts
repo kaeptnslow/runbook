@@ -1,0 +1,331 @@
+import { z } from "zod"
+import {
+  confirmMilestoneSchema,
+  createMilestoneSchema,
+  deleteCasesSchema,
+  deleteProjectSchema,
+  describeZodError,
+  getCaseSchema,
+  listCasesSchema,
+  milestoneSchema,
+  projectOnlySchema,
+  renameMilestoneSchema,
+  setCaseStatusSchema,
+  upsertCasesSchema,
+} from "../mcp.schema"
+import type { Database } from "./database"
+import * as mcp from "./mcp-store"
+import type { ScreenshotFiles } from "./screenshot-files"
+
+/**
+ * The MCP protocol over HTTP without sessions (PROJ-5): JSON-RPC 2.0 messages are answered
+ * directly as JSON. Implemented: initialize, ping, tools/list, tools/call; notifications are
+ * accepted and ignored.
+ */
+
+export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const
+export const SERVER_INFO = { name: "runbook", title: "Runbook", version: "0.1.0" } as const
+
+const INSTRUCTIONS = `Runbook stores the manual test cases and tasks of software projects per milestone. Every tool needs the project's ID (projectId), shown under “Connect” on the project page in Runbook. Milestones are named, e.g. “v1.4”. Cases are identified by their key, unique within a milestone. Typical flow: list_milestones → upsert_cases → later list_cases with status “failed” → get_case for instructions, comment and images → fix → set_case_status “open” with a note what to retest (send the version you read). Deleting and completing with open or failed cases work in two steps: the first call only returns a preview and a confirmation value.`
+
+type ToolContext = { db: Database; files: ScreenshotFiles; afterDelete: () => void }
+
+type Tool = {
+  name: string
+  title: string
+  description: string
+  schema: z.ZodType
+  readOnly: boolean
+  destructive?: boolean
+  idempotent?: boolean
+  run: (input: never, ctx: ToolContext) => mcp.McpOutcome
+}
+
+function tool<S extends z.ZodType>(
+  definition: Omit<Tool, "schema" | "run"> & {
+    schema: S
+    run: (input: z.output<S>, ctx: ToolContext) => mcp.McpOutcome
+  },
+): Tool {
+  return definition as unknown as Tool
+}
+
+export const TOOLS: readonly Tool[] = [
+  tool({
+    name: "list_milestones",
+    title: "List milestones",
+    description:
+      "Lists the milestones of the project with name, state (open/completed) and the number of cases per status.",
+    schema: projectOnlySchema,
+    readOnly: true,
+    run: (input, { db }) => mcp.listMilestones(db, input.projectId),
+  }),
+  tool({
+    name: "create_milestone",
+    title: "Create milestone",
+    description:
+      "Creates an open milestone. Names are unique per project regardless of upper/lower case, at most 80 characters.",
+    schema: createMilestoneSchema,
+    readOnly: false,
+    run: (input, { db }) => mcp.createMilestone(db, input.projectId, input.name),
+  }),
+  tool({
+    name: "rename_milestone",
+    title: "Rename milestone",
+    description: "Renames an open milestone. The same name rules apply as when creating.",
+    schema: renameMilestoneSchema,
+    readOnly: false,
+    idempotent: true,
+    run: (input, { db }) => mcp.renameMilestone(db, input.projectId, input.milestone, input.newName),
+  }),
+  tool({
+    name: "complete_milestone",
+    title: "Complete milestone",
+    description:
+      "Completes a milestone; it becomes read-only. Without open or failed cases it is completed directly. Otherwise the first call names both numbers and returns a confirmation value; call again with confirm to complete.",
+    schema: confirmMilestoneSchema,
+    readOnly: false,
+    idempotent: true,
+    run: (input, { db }) =>
+      mcp.completeMilestone(db, input.projectId, input.milestone, input.confirm),
+  }),
+  tool({
+    name: "reopen_milestone",
+    title: "Reopen milestone",
+    description: "Opens a completed milestone again so its cases can be changed. Content stays as it is.",
+    schema: milestoneSchema,
+    readOnly: false,
+    idempotent: true,
+    run: (input, { db }) => mcp.reopenMilestone(db, input.projectId, input.milestone),
+  }),
+  tool({
+    name: "delete_milestone",
+    title: "Delete milestone",
+    description:
+      "Permanently deletes an open milestone with its cases, results and images. The first call only returns the numbers and a confirmation value; call again with confirm to delete.",
+    schema: confirmMilestoneSchema,
+    readOnly: false,
+    destructive: true,
+    run: (input, ctx) => mcp.deleteMilestone(ctx.db, input, ctx.afterDelete),
+  }),
+  tool({
+    name: "delete_project",
+    title: "Delete project",
+    description:
+      "Permanently deletes the whole project, including completed milestones. The first call only returns the numbers and a confirmation value; call again with confirm and confirmProjectId (the project ID typed exactly) to delete.",
+    schema: deleteProjectSchema,
+    readOnly: false,
+    destructive: true,
+    run: (input, ctx) => mcp.deleteProject(ctx.db, input, ctx.afterDelete),
+  }),
+  tool({
+    name: "upsert_cases",
+    title: "Add or update cases",
+    description:
+      "Adds or updates up to 100 cases of an open milestone in one call, all or none. The key is required; an existing key updates that case and omitted fields stay unchanged. Cases not in the call stay unchanged. Changing preparation or steps of a rated case sets it back to Open. Returns created, updated and unchanged keys.",
+    schema: upsertCasesSchema,
+    readOnly: false,
+    idempotent: true,
+    run: (input, { db }) => mcp.upsertCases(db, input.projectId, input.milestone, input.cases),
+  }),
+  tool({
+    name: "list_cases",
+    title: "List cases",
+    description:
+      "Lists the cases of a milestone, optionally by status, with key, title, instructions, status, comment, time, origin, number of images and version. Long lists come in pages: use nextOffset while hasMore is true. Images come with get_case.",
+    schema: listCasesSchema,
+    readOnly: true,
+    run: (input, { db }) => mcp.listCasesOf(db, input),
+  }),
+  tool({
+    name: "get_case",
+    title: "Get case",
+    description:
+      "Returns one case with instructions, status, comment and the images of the current result as viewable images. With includeHistory, also all earlier results with their images.",
+    schema: getCaseSchema,
+    readOnly: true,
+    run: (input, { db }) => mcp.getCaseDetail(db, input),
+  }),
+  tool({
+    name: "set_case_status",
+    title: "Set case status",
+    description:
+      "Sets the status of a case. “open” with a note marks it as ready for retest; passed, failed or skipped need a reason. The note is required (at most 5,000 characters) and version must be the one you read; if the case changed since, nothing happens and the current state is returned.",
+    schema: setCaseStatusSchema,
+    readOnly: false,
+    idempotent: true,
+    run: (input, { db }) => mcp.setCaseStatus(db, input),
+  }),
+  tool({
+    name: "delete_cases",
+    title: "Delete cases",
+    description:
+      "Permanently deletes cases of an open milestone by key, with their results and images. The first call only returns the numbers and a confirmation value; call again with confirm to delete.",
+    schema: deleteCasesSchema,
+    readOnly: false,
+    destructive: true,
+    run: (input, ctx) => mcp.deleteCases(ctx.db, input, ctx.afterDelete),
+  }),
+]
+
+function inputSchemaOf(schema: z.ZodType): Record<string, unknown> {
+  const json = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<
+    string,
+    unknown
+  >
+  delete json.$schema
+  return json
+}
+
+export function toolList() {
+  return TOOLS.map((t) => ({
+    name: t.name,
+    title: t.title,
+    description: t.description,
+    inputSchema: inputSchemaOf(t.schema),
+    annotations: {
+      title: t.title,
+      readOnlyHint: t.readOnly,
+      destructiveHint: t.destructive ?? false,
+      idempotentHint: t.idempotent ?? t.readOnly,
+      openWorldHint: false,
+    },
+  }))
+}
+
+// ---------- JSON-RPC ----------
+
+type JsonRpcId = string | number | null
+type Message = { jsonrpc: "2.0"; id?: JsonRpcId; method: string; params?: unknown }
+
+export const RPC = {
+  parseError: -32700,
+  invalidRequest: -32600,
+  methodNotFound: -32601,
+  invalidParams: -32602,
+  internalError: -32603,
+} as const
+
+const rpcError = (id: JsonRpcId, code: number, message: string) => ({
+  jsonrpc: "2.0" as const,
+  id,
+  error: { code, message },
+})
+
+const rpcResult = (id: JsonRpcId, result: unknown) => ({ jsonrpc: "2.0" as const, id, result })
+
+type Content =
+  | { type: "text"; text: string }
+  | { type: "image"; data: string; mimeType: string }
+
+/** Turns a command outcome into an MCP tool result; images go as image content (AC-13, EC-5). */
+function toolResult(outcome: mcp.McpOutcome, files: ScreenshotFiles, db: Database) {
+  if (!outcome.ok) {
+    const body = { error: outcome.error, ...outcome.details }
+    return {
+      content: [{ type: "text", text: JSON.stringify(body, null, 2) }],
+      structuredContent: body,
+      isError: true,
+    }
+  }
+  const content: Content[] = []
+  const unreadable: string[] = []
+  for (const image of outcome.images ?? []) {
+    const row = db.prepare("SELECT mime FROM screenshots WHERE token = ?").get(image.token) as
+      | { mime: string }
+      | undefined
+    const bytes = row ? files.read(image.token) : null
+    if (!row || !bytes) {
+      unreadable.push(image.label)
+      continue
+    }
+    content.push({ type: "text", text: image.label })
+    content.push({ type: "image", data: bytes.toString("base64"), mimeType: row.mime })
+  }
+  const value =
+    unreadable.length > 0
+      ? {
+          ...outcome.value,
+          imageWarnings: unreadable.map(
+            (label) => `${label} is missing or could not be read. The rest of the case is complete.`,
+          ),
+        }
+      : outcome.value
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }, ...content],
+    structuredContent: value,
+  }
+}
+
+function callTool(params: unknown, ctx: ToolContext) {
+  const { name, arguments: args } = (params ?? {}) as { name?: unknown; arguments?: unknown }
+  const found = TOOLS.find((t) => t.name === name)
+  if (!found) return { error: `Unknown tool “${String(name)}”.` }
+  const input = args ?? {}
+  const parsed = found.schema.safeParse(input)
+  if (!parsed.success) {
+    const message = `${describeZodError(parsed.error, input)}${found.readOnly ? "" : " Nothing was changed."}`
+    const body = { error: message }
+    return {
+      result: {
+        content: [{ type: "text", text: JSON.stringify(body, null, 2) }],
+        structuredContent: body,
+        isError: true,
+      },
+    }
+  }
+  const outcome = found.run(parsed.data as never, ctx)
+  return { result: toolResult(outcome, ctx.files, ctx.db) }
+}
+
+function isMessage(value: unknown): value is Message {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const m = value as Record<string, unknown>
+  const idOk = !("id" in m) || ["string", "number"].includes(typeof m.id) || m.id === null
+  return m.jsonrpc === "2.0" && typeof m.method === "string" && idOk
+}
+
+/**
+ * Handles one parsed JSON-RPC message. Returns the response body, or null for a notification
+ * (answered with 202 and no body).
+ */
+export function handleMessage(raw: unknown, ctx: ToolContext): unknown {
+  if (Array.isArray(raw)) {
+    return rpcError(null, RPC.invalidRequest, "Batch requests are not supported.")
+  }
+  if (!isMessage(raw)) {
+    // A response from the client (to a request we never send) or garbage.
+    const m = raw as Record<string, unknown> | null
+    if (m && typeof m === "object" && m.jsonrpc === "2.0" && "id" in m && !("method" in m)) return null
+    return rpcError(null, RPC.invalidRequest, "Invalid JSON-RPC request.")
+  }
+  if (raw.id === undefined) return null // notification, e.g. notifications/initialized
+  const id = raw.id
+  switch (raw.method) {
+    case "initialize": {
+      const requested = (raw.params as { protocolVersion?: unknown } | undefined)?.protocolVersion
+      const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(
+        requested as (typeof SUPPORTED_PROTOCOL_VERSIONS)[number],
+      )
+        ? requested
+        : SUPPORTED_PROTOCOL_VERSIONS[0]
+      return rpcResult(id, {
+        protocolVersion,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: SERVER_INFO,
+        instructions: INSTRUCTIONS,
+      })
+    }
+    case "ping":
+      return rpcResult(id, {})
+    case "tools/list":
+      return rpcResult(id, { tools: toolList() })
+    case "tools/call": {
+      const outcome = callTool(raw.params, ctx)
+      if ("error" in outcome) return rpcError(id, RPC.invalidParams, outcome.error!)
+      return rpcResult(id, outcome.result)
+    }
+    default:
+      return rpcError(id, RPC.methodNotFound, `Method “${raw.method}” is not supported.`)
+  }
+}

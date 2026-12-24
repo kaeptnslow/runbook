@@ -59,3 +59,17 @@ Ja, weil der MCP-Zugang auf dem Server läuft und dieselbe Datenbank mit denselb
 - **Projekt-ID in jedem Befehl** | **Alternative:** Projekt-ID in der Adresse | **Abwägung:** Ein Befehl ist für sich verständlich und prüfbar (AC-2); eine Konfiguration genügt für alle Projekte. (2026-12-24)
 - **Merkmale statt gespeicherter Vorschauen** | **Alternative:** Vorschau mit Ablaufzeit speichern | **Abwägung:** nichts zu speichern oder aufzuräumen; geänderte Zahlen fallen trotzdem auf (EC-2). (2026-12-24)
 - **Notiz und Begründung im Kommentar der Bewertung** | **Alternative:** eigenes Feld | **Abwägung:** Verlauf, Anzeige und Bearbeiten durch den Betreiber funktionieren ohne Umbau. (2026-12-24)
+
+## Umsetzung
+- **Endpunkt:** `src/app/api/mcp/route.ts` (nur POST; GET/DELETE antworten 405). Zuerst läuft die bestehende Herkunftsprüfung (`rejectForeignWrite`), dann Größe (8 MB) und JSON.
+- **Protokoll:** `src/lib/server/mcp-server.ts` – `initialize`, `ping`, `tools/list`, `tools/call`; Benachrichtigungen erhalten 202 ohne Inhalt, Sammelanfragen werden abgelehnt. Die Eingabeschemata der Befehle entstehen aus den `zod`-Schemata in `src/lib/mcp.schema.ts`.
+- **Befehle:** `src/lib/server/mcp-store.ts` nutzt die Bausteine aus `store.ts`, `cases-store.ts` und `results-store.ts`. Neu in `results-store.ts`: `recordMcpResult` (Bewertung mit Herkunft MCP) und `attachmentCounts` (Zahlen für die Vorschau beim Löschen).
+- **Regeln ohne Ein-/Ausgabe:** `src/lib/mcp.rules.ts` (Grenzen, Stand-Merkmal, Bestätigungsmerkmal, Notizprüfung, Abschnitte).
+- **Verschachtelte Einheiten:** `transaction` in `database.ts` legt bei Aufrufen innerhalb einer laufenden Einheit Sicherungspunkte an. So bilden bis zu 100 Fälle eine einzige Einheit, obwohl jeder Fall über die vorhandenen Bausteine gespeichert wird.
+- **Oberfläche:** „Connect" in `src/features/projects/connect-dialog.tsx` (Texte in `connect.ts`); Hinweise „Ready for retest" und „Set via MCP" sowie die Notiz in den Details in `src/features/cases/case-list.tsx`.
+
+### Abweichungen und Ergänzungen
+- **Befehlsnamen:** `list_milestones`, `create_milestone`, `rename_milestone`, `complete_milestone`, `reopen_milestone`, `delete_milestone`, `delete_project`, `upsert_cases`, `list_cases`, `get_case`, `set_case_status`, `delete_cases`.
+- **Pflichtangabe Stand-Merkmal:** `set_case_status` verlangt das `version`-Feld aus dem letzten Lesen. Fehlt es, wird nichts geändert, und die Antwort enthält den aktuellen Stand samt Merkmal.
+- **Wiederholtes Anlegen eines Meilensteins (EC-1):** wird mit der Meldung aus PROJ-2 abgelehnt; die Antwort nennt den vorhandenen Meilenstein.
+- **Fehlermeldungen** kommen als Werkzeug-Ergebnis mit `isError`, damit die KI den Grund lesen kann; nur unbekannte Befehle und Protokollfehler sind JSON-RPC-Fehler.
