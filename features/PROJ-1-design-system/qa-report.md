@@ -28,6 +28,20 @@ Getestet mit Chromium bei 375 px, 800 px, 1024 px und 1440 px, in Hell und Dunke
 - ✅ **AC-15:** Mit Tab ist jedes aktive Element erreichbar, jeder Tab-Stopp zeigt den Rahmen in der Farbe `ring`. Das gilt auch für Felder mit Fehler (nach Behebung von B-1). Reiter werden wie üblich mit den Pfeiltasten gewechselt.
 - ✅ **AC-16:** Bei 375 px scrollt keine Seite seitlich. Knöpfe, Eingabefelder, Auswahlen und Reiter sind mindestens 44 px hoch.
 
+### Nachprüfung 2026-12-27: Farbe und Wiedererkennung
+Unabhängige Prüfung in Chromium bei 1280 px und 375 px, hell und dunkel, dazu Tests und Produktionsprüfung.
+- ✅ **AC-17:** Navigation dunkelblau mit Logo, aktiver Eintrag hervorgehoben, Kontrast mindestens 4,69:1, Fokusrahmen überall sichtbar.
+- ✅ **AC-18:** Kachel bei 11 Projekten in Navigation, Startseite und Projektseite gleich, auch nach Umbenennung. Neustart nur aus dem Code belegt: Die Farbe hängt allein an der ID.
+- ✅ **AC-19:** Symbole und gewählter Knopf in Statusfarbe, Kontrast mindestens 5,05:1.
+- ✅ **AC-20:** Favicon (16, 32, 48 px) und Symbol mit 180 px werden ausgeliefert. Nicht auf einem Handy oder Tablet geprüft.
+- ✅ **EC-7, EC-8:** Satzzeichen, Emoji und Ziffern am Namensanfang sowie wiederholte Farben geprüft.
+
+Vier Befunde (Low) behoben: Umbruch der Kachel bei langen Namen, „ß“ als „SS“, Menüknopf im Dunkeln, Logo im Dunkeln.
+
+Offen, schon vor dieser Änderung vorhanden:
+- **B-8 (Medium, AC-16):** Statusfilter der Fallliste und „Restore“ bei den Sicherungen sind bei 375 px nur 28 px statt 44 px hoch.
+- **B-9 (Low):** Projekt- und Meilensteinname mit je 80 Zeichen ohne Leerzeichen führen bei 1280 px zu seitlichem Scrollen.
+
 ## Edge Cases
 - ✅ **EC-1:** Ist der Speicher gesperrt, gilt Dark bis zum Neuladen, danach wieder System. Es erscheint keine Fehlermeldung.
 - ✅ **EC-2:** Die gespeicherten Werte `purple`, `DARK`, `""` und ` dark` ergeben jeweils System.

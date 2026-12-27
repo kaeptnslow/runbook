@@ -11,5 +11,8 @@ export function projectTone(projectId: string): ProjectTone {
 
 /** First letter or digit of the name, upper case. */
 export function projectInitial(name: string): string {
-  return (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "#").toUpperCase()
+  const first = name.match(/[\p{L}\p{N}]/u)?.[0] ?? "#"
+  const upper = first.toUpperCase()
+  // "ß" would become "SS"; the tile has room for one character.
+  return [...upper].length === 1 ? upper : first
 }

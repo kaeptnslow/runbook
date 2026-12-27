@@ -31,12 +31,14 @@ export function ProjectsOverview({ projects }: { projects: ProjectOverview[] }) 
           {projects.map((project) => (
             <section key={project.id} aria-labelledby={`project-${project.id}`} className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <ProjectTile id={project.id} name={project.name} />
-                <h2 id={`project-${project.id}`} className="min-w-0 text-lg font-semibold break-words">
-                  <Link href={projectHref(project.id)} className="focus-ring rounded-md hover:underline">
-                    {project.name}
-                  </Link>
-                </h2>
+                <div className="flex min-w-0 items-center gap-3">
+                  <ProjectTile id={project.id} name={project.name} />
+                  <h2 id={`project-${project.id}`} className="min-w-0 text-lg font-semibold break-words">
+                    <Link href={projectHref(project.id)} className="focus-ring rounded-md hover:underline">
+                      {project.name}
+                    </Link>
+                  </h2>
+                </div>
                 <code className="font-mono text-xs text-muted-foreground">{project.id}</code>
               </div>
               {project.openMilestones.length > 0 ? (

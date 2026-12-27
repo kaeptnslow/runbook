@@ -21,7 +21,7 @@ export function AppShell({
       <AppSidebar projects={projects} />
       <SidebarInset>
         <div className="flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-2 text-sidebar-foreground md:hidden">
-          <SidebarTrigger size="icon" aria-label="Open navigation" className="hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-sidebar-ring" />
+          <SidebarTrigger size="icon" aria-label="Open navigation" className="hover:bg-sidebar-accent dark:hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-sidebar-ring" />
           <Logo className="size-6 shrink-0" />
           <span className="font-semibold">Runbook</span>
         </div>

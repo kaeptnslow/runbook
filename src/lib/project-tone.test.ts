@@ -11,6 +11,7 @@ describe("project tile", () => {
     expect(projectInitial("web shop")).toBe("W")
     expect(projectInitial("„élan“")).toBe("É")
     expect(projectInitial("3D Viewer")).toBe("3")
+    expect(projectInitial("ßeta")).toBe("ß")
     expect(projectInitial("–")).toBe("#")
   })
 })
