@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { EmptyState } from "@/components/list-states"
 import { PageHeader } from "@/components/page-header"
+import { ProjectTile } from "@/components/project-tile"
 import type { ProjectOverview } from "@/lib/server/store"
 import { MilestoneList } from "./milestone-list"
 import { CreateMilestoneButton, CreateProjectButton } from "./project-actions"
@@ -29,7 +30,8 @@ export function ProjectsOverview({ projects }: { projects: ProjectOverview[] }) 
         <div className="flex flex-col gap-6">
           {projects.map((project) => (
             <section key={project.id} aria-labelledby={`project-${project.id}`} className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <ProjectTile id={project.id} name={project.name} />
                 <h2 id={`project-${project.id}`} className="min-w-0 text-lg font-semibold break-words">
                   <Link href={projectHref(project.id)} className="focus-ring rounded-md hover:underline">
                     {project.name}

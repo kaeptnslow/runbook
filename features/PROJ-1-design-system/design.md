@@ -73,12 +73,16 @@ Nein. Alles läuft im Browser, gespeichert wird nur die Wahl des Farbschemas im 
 - **Angezeigte Farbwerte aus der Seite lesen** | **Alternative:** Werte in der Übersicht nochmals eintragen | **Abwägung:** Eine zweite Kopie würde die Regel „eine Quelle" brechen und könnte veralten. (2026-12-24)
 - **Start-Test angepasst** | Der bestehende Test der Startseite verbietet Links; die Spec verlangt den Link „Design System" (AC-8), der Test erlaubt künftig genau diesen internen Link. (2026-12-24)
 
+- **Kachelfarbe aus der Projekt-ID berechnen** | **Alternative:** Farbe je Projekt speichern und wählbar machen | **Abwägung:** Keine Datenbankänderung und keine Einstellung nötig; dafür können sich Farben wiederholen (EC-8). (2026-12-27)
+- **Eigene Farbnamen für die Navigation** | **Alternative:** Navigation im dunklen Schema anzeigen | **Abwägung:** Eigene Namen lassen sich einzeln ändern und werden von der Kontrastprüfung erfasst. (2026-12-27)
+
 ## Umsetzung
 - **Zentrale Datei:** `src/app/globals.css` enthält alle Farb-, Radius- und Schriftwerte für Hell (`:root, .light`) und Dunkel (`.dark`), dazu die Statusfarben `passed`, `failed`, `skipped`, `open` jeweils mit `-surface`. Alle Radius-Stufen zeigen auf `--radius` (6 px).
 - **Schriften:** `src/app/fonts/` (Inter und JetBrains Mono, lateinischer Zeichensatz, Lizenz OFL beiliegend), eingebunden über `next/font/local` mit `display: swap`.
 - **Farbschema:** `src/lib/theme.ts` (Regeln und Startskript), `src/lib/theme-store.ts` (Wahl im Speicher und im Browser), `src/components/theme-toggle.tsx`, `src/components/theme-sync.tsx` (folgt dem Gerät auf jeder Seite).
 - **Gemeinsame Bausteine:** `src/components/status-badge.tsx`, `progress-bar.tsx`, `case-row.tsx`, `list-states.tsx`, `theme-scope.tsx`, `portal-container.tsx`.
 - **Übersicht:** `src/app/design-system/page.tsx` mit `src/features/design-system/` (Beispieldaten, Anzeige der tatsächlichen Werte).
+- **Farbe und Wiedererkennung (AC-17 bis AC-20):** Farben `sidebar…` und `tone-…` in der zentralen Datei, `src/components/logo.tsx`, `src/components/project-tile.tsx` mit `src/lib/project-tone.ts`, Statusfarben der Knöpfe in `status-badge.tsx`. `scripts/generate-favicon.mjs` zeichnet `favicon.ico` und `apple-icon.png`.
 - **Prüfungen:** `src/test/design-checks.ts` und `src/test/design-system.checks.test.ts` laufen mit `npm test`.
 
 ### Abweichungen und Ergänzungen

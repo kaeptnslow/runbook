@@ -1,4 +1,5 @@
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { Logo } from "@/components/logo"
 import type { BackupWarning } from "@/lib/backups.rules"
 import { BackupWarningBanner } from "@/features/backups/backup-warning"
 import { AppSidebar } from "./app-sidebar"
@@ -19,8 +20,9 @@ export function AppShell({
     <SidebarProvider>
       <AppSidebar projects={projects} />
       <SidebarInset>
-        <div className="flex h-14 items-center gap-2 border-b border-border px-2 md:hidden">
-          <SidebarTrigger size="icon" aria-label="Open navigation" />
+        <div className="flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-2 text-sidebar-foreground md:hidden">
+          <SidebarTrigger size="icon" aria-label="Open navigation" className="hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-sidebar-ring" />
+          <Logo className="size-6 shrink-0" />
           <span className="font-semibold">Runbook</span>
         </div>
         <div className="flex w-full max-w-[1600px] flex-1 flex-col p-4 sm:p-8">

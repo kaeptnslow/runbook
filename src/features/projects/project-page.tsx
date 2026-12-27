@@ -1,5 +1,6 @@
 import { EmptyState } from "@/components/list-states"
 import { PageHeader } from "@/components/page-header"
+import { ProjectTile } from "@/components/project-tile"
 import type { ProjectOverview } from "@/lib/server/store"
 import { ConnectButton } from "./connect-dialog"
 import { CopyIdButton } from "./copy-id-button"
@@ -23,6 +24,7 @@ export function ProjectPage({
       <PageHeader
         parents={[{ href: "/", label: "Projects" }]}
         title={project.name}
+        icon={<ProjectTile id={project.id} name={project.name} />}
         meta={<CopyIdButton id={project.id} />}
         actions={
           <>

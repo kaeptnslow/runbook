@@ -8,6 +8,7 @@ import { inflateSync } from "node:zlib"
  * `/favicon.ico` (the production test checks the 200); here: a valid icon in the primary colour.
  */
 const PRIMARY = [0x2b, 0x62, 0xc4]
+const SPINE = [0x6d, 0x45, 0xc2]
 const file = readFileSync(join(import.meta.dirname, "favicon.ico"))
 
 type Entry = { size: number; png: Buffer }
@@ -63,7 +64,19 @@ function pixels(png: Buffer) {
   return { width, height, at: (x: number, y: number) => [...out.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)] }
 }
 
-describe("favicon (Issue #18)", () => {
+describe("favicon (Issue #18, PROJ-1 AC-20)", () => {
+  it("shows the violet spine left and the primary colour right, also in the 180 pixel icon", () => {
+    const apple = pixels(readFileSync(join(import.meta.dirname, "apple-icon.png")))
+    expect([apple.width, apple.height]).toEqual([180, 180])
+    // Opaque up to the corner: the device rounds the corners itself.
+    expect(apple.at(0, 0)).toEqual([...SPINE, 255])
+    for (const img of [apple, ...entries(file).map((e) => pixels(e.png))]) {
+      const middle = img.height / 2
+      expect(img.at(1, middle)).toEqual([...SPINE, 255])
+      expect(img.at(img.width - 2, middle)).toEqual([...PRIMARY, 255])
+    }
+  })
+
   it("is an icon file with 16 and 32 pixel sizes", () => {
     const sizes = entries(file).map((e) => e.size)
     expect(sizes).toEqual(expect.arrayContaining([16, 32]))

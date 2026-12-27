@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { STATUS_ICON, StatusBadge } from "@/components/status-badge"
+import {
+  STATUS_ICON,
+  STATUS_ICON_CLASS,
+  STATUS_PRESSED_CLASS,
+  StatusBadge,
+} from "@/components/status-badge"
 import { CASE_STATUS_LABEL, type CaseStatus } from "@/lib/case-status"
 import { cn } from "@/lib/utils"
 
@@ -94,9 +99,9 @@ export function CaseRow({
                   aria-label={`Mark "${data.title}" as ${status}`}
                   aria-pressed={data.status === status}
                   onClick={() => onRate?.(status)}
-                  className="aria-pressed:border-primary aria-pressed:bg-accent"
+                  className={STATUS_PRESSED_CLASS[status]}
                 >
-                  <Icon aria-hidden="true" />
+                  <Icon aria-hidden="true" className={STATUS_ICON_CLASS[status]} />
                   {CASE_STATUS_LABEL[status]}
                 </Button>
               )

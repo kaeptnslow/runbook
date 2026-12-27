@@ -1,6 +1,7 @@
-// Draws the browser tab icon (#18): a rounded square in the primary colour of
-// docs/design-system.md with a light check mark, readable in light and dark tabs.
-// Writes src/app/favicon.ico with 16, 32 and 48 pixel PNG images. Node built-ins only.
+// Draws the app icon (#18): a book in the primary colour of docs/design-system.md with a
+// violet spine and a light check mark, same shape as src/components/logo.tsx.
+// Writes src/app/favicon.ico (16, 32 and 48 pixel PNG images) and src/app/apple-icon.png
+// (180 pixels, square: the device rounds the corners). Node built-ins only.
 //
 //   node scripts/generate-favicon.mjs
 import { writeFileSync } from 'node:fs';
@@ -8,13 +9,15 @@ import { resolve } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
 const PRIMARY = [0x2b, 0x62, 0xc4];
+const SPINE = [0x6d, 0x45, 0xc2]; // tone-violet
+const SPINE_WIDTH = 0.24;
 const MARK = [0xf9, 0xfb, 0xfe]; // primary-foreground
 const SIZES = [16, 32, 48];
 const SAMPLES = 4;
 const CHECK = [
-  [0.27, 0.52],
-  [0.44, 0.69],
-  [0.75, 0.35],
+  [0.38, 0.52],
+  [0.54, 0.68],
+  [0.82, 0.35],
 ];
 const STROKE = 0.13;
 const RADIUS = 0.22;
@@ -33,24 +36,27 @@ function distanceToSegment(px, py, [ax, ay], [bx, by]) {
 const onMark = (x, y) =>
   Math.min(distanceToSegment(x, y, CHECK[0], CHECK[1]), distanceToSegment(x, y, CHECK[1], CHECK[2])) <= STROKE / 2;
 
-function render(size) {
+function render(size, rounded) {
   const rgba = Buffer.alloc(size * size * 4);
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       let fill = 0;
       let mark = 0;
+      let spine = 0;
       for (let sy = 0; sy < SAMPLES; sy++) {
         for (let sx = 0; sx < SAMPLES; sx++) {
           const x = (px + (sx + 0.5) / SAMPLES) / size;
           const y = (py + (sy + 0.5) / SAMPLES) / size;
-          if (!insideRoundedSquare(x, y)) continue;
+          if (rounded && !insideRoundedSquare(x, y)) continue;
           fill++;
           if (onMark(x, y)) mark++;
+          else if (x < SPINE_WIDTH) spine++;
         }
       }
       const at = (py * size + px) * 4;
-      const share = fill === 0 ? 0 : mark / fill;
-      for (let c = 0; c < 3; c++) rgba[at + c] = Math.round(PRIMARY[c] * (1 - share) + MARK[c] * share);
+      const total = fill || 1;
+      for (let c = 0; c < 3; c++)
+        rgba[at + c] = Math.round((PRIMARY[c] * (total - mark - spine) + MARK[c] * mark + SPINE[c] * spine) / total);
       rgba[at + 3] = Math.round((255 * fill) / (SAMPLES * SAMPLES));
     }
   }
@@ -66,8 +72,8 @@ function chunk(type, data) {
   return Buffer.concat([head, data, crc]);
 }
 
-function png(size) {
-  const rgba = render(size);
+function png(size, rounded = true) {
+  const rgba = render(size, rounded);
   const raw = Buffer.alloc(size * (size * 4 + 1));
   for (let y = 0; y < size; y++) rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
   const ihdr = Buffer.alloc(13);
@@ -82,7 +88,7 @@ function png(size) {
   ]);
 }
 
-const images = SIZES.map(png);
+const images = SIZES.map((size) => png(size));
 const header = Buffer.alloc(6 + 16 * images.length);
 header.writeUInt16LE(0, 0);
 header.writeUInt16LE(1, 2);
@@ -101,3 +107,6 @@ images.forEach((image, i) => {
 const target = resolve(import.meta.dirname, '../src/app/favicon.ico');
 writeFileSync(target, Buffer.concat([header, ...images]));
 console.log(`wrote ${target}`);
+const appleTarget = resolve(import.meta.dirname, '../src/app/apple-icon.png');
+writeFileSync(appleTarget, png(180, false));
+console.log(`wrote ${appleTarget}`);

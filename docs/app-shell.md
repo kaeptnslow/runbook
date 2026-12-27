@@ -21,7 +21,7 @@ Owner: PROJ-2 (Projects & Milestones). Änderungen am Rahmen laufen über `/refi
 | **Backups** | Sicherungen ansehen, von Hand sichern, herunterladen und wiederherstellen, erreichbar über einen Link unten in der Navigation; ein Hinweis oben auf jeder Seite meldet Probleme | PROJ-7 |
 
 ## Aufteilung
-- **Navigation links:** oben „Runbook“, darunter die Projekte mit ihren offenen Meilensteinen und dem Stand (zum Beispiel „3/6“), unten der Link zum Design System. Abgeschlossene Meilensteine stehen nur auf der Projektseite.
+- **Navigation links:** oben Logo und „Runbook“, darunter die Projekte mit farbiger Kachel und ihren offenen Meilensteinen und dem Stand (zum Beispiel „3/6“), unten der Link zum Design System. Abgeschlossene Meilensteine stehen nur auf der Projektseite.
 - **Kopf der Seite:** übergeordnetes Projekt, Titel, rechts die wichtigste Aktion.
 - **Inhalt:** die Liste des Features, Details klappen in der Zeile auf.
 - **Handy:** Die Navigation öffnet sich über einen Menüknopf oben links.
