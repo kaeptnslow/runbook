@@ -113,6 +113,15 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   ),
   ...["background", "card"].map((bg) => ({ fg: "input", bg, min: BORDER })),
   ...["background", "card"].map((bg) => ({ fg: "ring", bg, min: BORDER })),
+  ...["sidebar-foreground", "sidebar-muted"].flatMap((fg) =>
+    ["sidebar", "sidebar-accent"].map((bg) => ({ fg, bg, min: TEXT })),
+  ),
+  ...["sidebar", "sidebar-accent"].map((bg) => ({ fg: "sidebar-ring", bg, min: BORDER })),
+  ...["tone-blue", "tone-violet", "tone-cyan", "tone-magenta"].map((bg) => ({
+    fg: "primary-foreground",
+    bg,
+    min: TEXT,
+  })),
 ]
 
 export type ContrastFailure = ContrastPair & { mode: Mode; ratio: number }

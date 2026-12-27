@@ -62,6 +62,16 @@ const COLOR_TOKENS: { names: string[]; purpose: string; swatch: string }[] = [
   { names: ["accent"], purpose: "Selection, subtle blue", swatch: "bg-accent" },
   { names: ["ring"], purpose: "Focus ring", swatch: "bg-ring" },
   { names: ["destructive"], purpose: "Delete", swatch: "bg-destructive" },
+  { names: ["sidebar"], purpose: "Navigation surface", swatch: "bg-sidebar" },
+  { names: ["sidebar-foreground"], purpose: "Navigation text", swatch: "bg-sidebar-foreground" },
+  { names: ["sidebar-muted"], purpose: "Navigation secondary text", swatch: "bg-sidebar-muted" },
+  { names: ["sidebar-accent"], purpose: "Active navigation entry", swatch: "bg-sidebar-accent" },
+  { names: ["sidebar-border"], purpose: "Navigation dividers", swatch: "bg-sidebar-border" },
+  { names: ["sidebar-ring"], purpose: "Navigation focus ring", swatch: "bg-sidebar-ring" },
+  { names: ["tone-blue"], purpose: "Project tile", swatch: "bg-tone-blue" },
+  { names: ["tone-violet"], purpose: "Project tile, logo spine", swatch: "bg-tone-violet" },
+  { names: ["tone-cyan"], purpose: "Project tile", swatch: "bg-tone-cyan" },
+  { names: ["tone-magenta"], purpose: "Project tile", swatch: "bg-tone-magenta" },
 ]
 
 const STATUS_SWATCH = {

@@ -3,6 +3,8 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { HardDriveIcon, PaletteIcon } from "lucide-react"
+import { Logo } from "@/components/logo"
+import { ProjectTile } from "@/components/project-tile"
 import { ThemeToggle } from "@/components/theme-toggle"
 import {
   Sidebar,
@@ -44,6 +46,7 @@ export function AppSidebar({ projects }: { projects: NavProject[] }) {
               className="text-base font-semibold"
               render={<Link href="/" onClick={close} />}
             >
+              <Logo className="size-6! shrink-0" />
               <span>Runbook</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -51,10 +54,10 @@ export function AppSidebar({ projects }: { projects: NavProject[] }) {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Projects</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-sidebar-muted">Projects</SidebarGroupLabel>
           <SidebarGroupContent>
             {projects.length === 0 ? (
-              <p className="px-2 text-sm text-muted-foreground">No projects yet.</p>
+              <p className="px-2 text-sm text-sidebar-muted">No projects yet.</p>
             ) : (
               <SidebarMenu>
                 {projects.map((project) => {
@@ -66,6 +69,7 @@ export function AppSidebar({ projects }: { projects: NavProject[] }) {
                         aria-current={current(href) ? "page" : undefined}
                         render={<Link href={href} onClick={close} />}
                       >
+                        <ProjectTile id={project.id} name={project.name} className="size-5 text-xs" />
                         <span>{project.name}</span>
                       </SidebarMenuButton>
                       {project.milestones.length > 0 && (
@@ -80,7 +84,7 @@ export function AppSidebar({ projects }: { projects: NavProject[] }) {
                                   render={<Link href={mHref} onClick={close} />}
                                 >
                                   {m.stand && (
-                                    <span className="order-last ml-auto text-xs text-muted-foreground tabular-nums">
+                                    <span className="order-last ml-auto text-xs text-sidebar-muted tabular-nums">
                                       {m.stand}
                                     </span>
                                   )}
@@ -99,8 +103,8 @@ export function AppSidebar({ projects }: { projects: NavProject[] }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="gap-3 border-t border-border">
-        <ThemeToggle className="grid w-full grid-cols-3 [&>button]:gap-1 [&>button]:px-1 [&_svg]:size-3.5" />
+      <SidebarFooter className="gap-3 border-t border-sidebar-border">
+        <ThemeToggle className="grid w-full grid-cols-3 [&>button]:gap-1 [&>button]:px-1 [&>button]:border-sidebar-muted [&>button]:bg-transparent [&>button]:text-sidebar-foreground [&>button]:hover:bg-sidebar-accent [&>button]:focus-visible:border-sidebar-ring [&>button]:focus-visible:ring-sidebar-ring [&>button]:aria-pressed:border-sidebar-ring [&>button]:aria-pressed:bg-sidebar-accent [&_svg]:size-3.5" />
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

@@ -3,7 +3,7 @@
 _Vom Betreiber am 2026-12-24 anhand einer Vorschau freigegeben. Umsetzung: PROJ-1. Verbindlich für alle Features._
 
 ## Leitidee
-Ruhig, sachlich und kompakt. Neutrale Flächen, Blau für Bedienung, kräftige Farben nur für den Status. Viele Testfälle sind auf einen Blick lesbar.
+Ruhig, sachlich und kompakt. Neutrale Inhaltsflächen neben einer dunkelblauen Navigation, Blau für Bedienung, kräftige Farben für Status und Projektkacheln. Viele Testfälle sind auf einen Blick lesbar.
 
 ## Grundregel: eine Quelle
 - Farben, Schrift, Radius und Abstände stehen an **einer zentralen Stelle** als CSS-Variablen, aus denen shadcn/ui und Tailwind ihre Werte beziehen.
@@ -29,6 +29,28 @@ Ruhig, sachlich und kompakt. Neutrale Flächen, Blau für Bedienung, kräftige F
 | `ring` | Fokusrahmen | `#2B62C4` | `#7FA8F2` |
 | `destructive` | Löschen | `#B92C2C` | `#F38E8E` |
 
+### Navigation
+Dunkelblau in Hell und Dunkel, damit sie sich vom Inhalt abhebt.
+
+| Name | Zweck | Hell | Dunkel |
+|---|---|---|---|
+| `sidebar` | Fläche der Navigation | `#1B2F57` | `#151F36` |
+| `sidebar-foreground` | Text in der Navigation | `#E9EFFA` | `#E6EAEF` |
+| `sidebar-muted` | Nebentext in der Navigation | `#B3C2E0` | `#A7B4CC` |
+| `sidebar-accent` | Aktiver Eintrag, Maus darüber | `#2F4C86` | `#263A66` |
+| `sidebar-border` | Trennlinien in der Navigation | `#34497A` | `#2A3856` |
+| `sidebar-ring` | Fokusrahmen in der Navigation | `#9DBDF7` | `#7FA8F2` |
+
+### Projektkacheln
+Jedes Projekt trägt eine Kachel mit seinem Anfangsbuchstaben. Die Farbe ergibt sich aus der Projekt-ID und bleibt gleich. Mehrere Projekte können dieselbe Farbe haben, der Name steht immer daneben. Text auf der Kachel: `primary-foreground`.
+
+| Name | Zweck | Hell | Dunkel |
+|---|---|---|---|
+| `tone-blue` | Projektkachel | `#2B62C4` | `#7FA8F2` |
+| `tone-violet` | Projektkachel, Buchrücken im Logo | `#6D45C2` | `#B79BF0` |
+| `tone-cyan` | Projektkachel | `#0B7285` | `#5CC0D3` |
+| `tone-magenta` | Projektkachel | `#A8327A` | `#EC8FC4` |
+
 ### Status
 Immer mit Symbol **und** Wort, nie nur als Farbe.
 
@@ -50,6 +72,9 @@ Beides ist von Anfang an vorhanden und folgt der Systemeinstellung.
 - **Stärken:** Fließtext 400, Bedienelemente 500, Überschriften 600
 - Zähler und Zeiten mit gleich breiten Ziffern
 
+## Logo
+Ein Buch mit violettem Rücken und hellem Haken. Es steht in der Navigation und als Symbol im Browser-Tab (`scripts/generate-favicon.mjs`).
+
 ## Form und Abstand
 - **Radius:** 6 px, überall gleich
 - **Raster:** 4 px
@@ -61,7 +86,7 @@ Beides ist von Anfang an vorhanden und folgt der Systemeinstellung.
 |---|---|
 | Knopf | 36 px hoch, am Handy 44 px. Höchstens ein blauer Hauptknopf je Seite, alle anderen neutral. |
 | Eingabefeld | 36 px hoch, am Handy 44 px, sichtbare Beschriftung |
-| Fallzeile | mindestens 40 px. Status links, Titel in der Mitte, Passed, Failed und Skipped rechts. Am Handy stehen die drei Knöpfe unter dem Titel, je 44 px hoch. |
+| Fallzeile | mindestens 40 px. Status links, Titel in der Mitte, Passed, Failed und Skipped rechts, ihre Symbole in Statusfarbe, der gewählte Knopf ganz in Statusfarbe. Am Handy stehen die drei Knöpfe unter dem Titel, je 44 px hoch. |
 | Falldetails | klappen unter der Zeile auf: Vorbereitung und Schritte links, Kommentar und Screenshot rechts, am Handy untereinander |
 | Fortschritt | Balken in Statusfarben, darunter die Zahlen als Text |
 | Sammelaktion | verlangt vor dem Ausführen eine Bestätigung mit Anzahl |
