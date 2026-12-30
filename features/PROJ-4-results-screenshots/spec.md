@@ -8,6 +8,7 @@
 - Als Betreiber will ich einen Fall mit einem Klick bewerten, damit ich zügig durch die Liste komme.
 - Als Betreiber will ich einen Fehler beschreiben und mit Screenshot belegen, damit er ohne Rückfrage behoben werden kann.
 - Als Betreiber will ich alle offenen Fälle gesammelt bestätigen, damit ich nicht jeden einzeln anklicken muss.
+- Als Betreiber will ich mehrere angehakte Fälle gemeinsam auf Passed oder Failed setzen, damit ich zusammengehörige Fälle nicht einzeln bewerten muss.
 - Als Betreiber will ich den Fortschritt sehen und nach Status filtern, damit ich weiß, was noch fehlt.
 - Als Betreiber will ich den Verlauf eines Falls sehen, damit frühere Fehler nachvollziehbar bleiben.
 
@@ -23,7 +24,7 @@
 - [ ] **AC-1** — Angenommen ein offener Meilenstein, wenn der Betreiber bei einem Fall Passed, Failed oder Skipped wählt, dann ist der Status sofort gespeichert und in der Zeile sichtbar, ohne dass die Seite neu lädt.
 - [ ] **AC-2** — Angenommen ein Fall hat einen Status, wenn derselbe Status erneut gewählt wird, dann steht der Fall wieder auf „Open“.
 - [ ] **AC-3** — Angenommen ein Status wurde gerade geändert, wenn „Undo“ in der Zeile gewählt wird, dann gelten der vorige Status samt Kommentar und Bildern wieder. „Undo“ bleibt bis zur nächsten Änderung oder bis zum Neuladen sichtbar.
-- [ ] **AC-4** — Angenommen „Failed“ wird gewählt, wenn der Status gespeichert ist, dann klappt die Zeile auf und der Cursor steht im Kommentarfeld. Bei Passed und Skipped bleibt sie, wie sie war.
+- [ ] **AC-4** — Angenommen „Failed“ wird gewählt, wenn der Status gespeichert ist, dann klappt die Zeile auf und der Cursor steht im Kommentarfeld. Bei Passed und Skipped klappt sie zu, beim Zurücksetzen auf „Open“ bleibt sie, wie sie war.
 
 ### Kommentar und Bild
 - [ ] **AC-5** — Angenommen ein bewerteter Fall, wenn der Betreiber einen Kommentar bis 5.000 Zeichen schreibt, dann wird er spätestens 2 Sekunden nach der letzten Eingabe gespeichert, und „Saved“ ist zu sehen.
@@ -41,6 +42,9 @@
 ### Gesammelt bestätigen
 - [ ] **AC-14** — Angenommen es gibt offene Fälle, wenn „Pass open cases“ gewählt wird, dann nennt eine Rückfrage Anzahl und Titel, Tests und Tasks getrennt, und erst nach Bestätigung werden sie auf „Passed“ gesetzt. Failed und Skipped bleiben unberührt.
 - [ ] **AC-15** — Angenommen ein Fall wurde gesammelt bestätigt, wenn man ihn ansieht, dann ist das mit Datum erkennbar.
+- [ ] **AC-21** — Angenommen Fälle sind angehakt, wenn „Pass selected“ oder „Fail selected“ gewählt wird, dann nennt eine Rückfrage Anzahl und Titel, Tests und Tasks getrennt, und erst nach Bestätigung bekommen genau diese Fälle den Status. Danach sind die Häkchen entfernt, und auf Passed gesetzte Fälle sind zugeklappt.
+- [ ] **AC-22** — Angenommen unter den angehakten Fällen sind bereits bewertete, wenn die Auswahl bewertet wird, dann bekommen sie den neuen Status, und die frühere Bewertung steht im Verlauf. Fälle, die den gewählten Status schon haben, bleiben samt Kommentar und Bildern unverändert, und die Rückfrage nennt ihre Anzahl.
+- [ ] **AC-23** — Angenommen ein Filter ist aktiv, wenn „Select all“ gewählt wird, dann werden nur die sichtbaren Fälle angehakt. Beim Wechsel des Filters verlieren ausgeblendete Fälle ihr Häkchen.
 
 ### Fortschritt und Filter
 - [ ] **AC-16** — Angenommen ein Status ändert sich, wenn er gespeichert ist, dann stimmen Balken und Zahlen im Meilenstein sofort und auf Startseite und Navigation beim nächsten Öffnen.
@@ -61,6 +65,8 @@
 - **EC-7** — Angenommen eine Datei gibt sich als Bild aus oder ist beschädigt, wenn sie eingefügt wird, dann wird sie abgelehnt und nie ausgeführt.
 - **EC-8** — Angenommen ein Bild lädt noch, wenn der Status geändert wird, dann gehört es zu der Bewertung, bei der es eingefügt wurde.
 - **EC-9** — Angenommen der Speicherplatz auf dem Server ist voll, wenn ein Bild eingefügt wird, dann nennt die Meldung den Grund, und vorhandene Daten bleiben unversehrt.
+- **EC-10** — Angenommen ein angehakter Fall wird bewertet, geändert, verschoben oder gelöscht, während die Rückfrage aus AC-21 offen ist, wenn bestätigt wird, dann bleibt er unverändert, und die Meldung nennt ihn.
+- **EC-11** — Angenommen ein Kommentar ist noch nicht gespeichert, wenn der Fall einzeln oder über die Auswahl neu bewertet wird, dann wird er zuerst gespeichert. Gelingt das nicht, bleibt der Status unverändert, der Text bleibt stehen, und die Zeile nennt den Grund.
 
 ## Offene Fragen
 - Keine
@@ -75,3 +81,7 @@
 | Bilder nur per Copy & Paste, keine Handybedienung | Der Betreiber testet am Rechner | 2026-12-24 |
 | „Undo“ nimmt die letzte Bewertung zurück | Schutz vor Fehlklicks bei der Bedienung mit einem Klick | 2026-12-24 |
 | Gesammelt bestätigte Fälle sind erkennbar | Einzeln geprüft und pauschal bestätigt sind nicht dasselbe | 2026-12-24 |
+| Passed und Skipped klappen den Fall zu (ersetzt in AC-4: „bleibt sie, wie sie war“) | Der nächste Fall ist sofort erreichbar | 2026-12-30 |
+| Der nächste Fall klappt nicht von selbst auf | Der Betreiber entscheidet, welchen Fall er als Nächstes prüft | 2026-12-30 |
+| Rückfrage vor dem Bewerten der Auswahl | „Undo“ gilt nur für einzelne Fälle | 2026-12-30 |
+| Auswahl umfasst nur sichtbare Fälle | Nichts wird bewertet, verschoben oder gelöscht, was der Filter gerade verbirgt | 2026-12-30 |

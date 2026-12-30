@@ -20,6 +20,8 @@ import { saveComment, uploadScreenshot } from "./api"
 import { ScreenshotStrip } from "./screenshots"
 
 type SaveState = "idle" | "saving" | "saved" | "failed"
+/** The stored comment after a save, or null when it was not saved. */
+type SaveOutcome = { text: string; revision: number } | null
 type Upload = {
   id: number
   file: File
@@ -41,6 +43,7 @@ export function ResultPanel({
   editable,
   focusSignal,
   onChanged,
+  registerFlush,
 }: {
   caseTitle: string
   result: ResultView
@@ -48,6 +51,11 @@ export function ResultPanel({
   /** Changes when the comment field should receive the cursor (AC-4). */
   focusSignal: number
   onChanged: () => void
+  /**
+   * Hands out a function that saves typed text now and tells whether nothing is left unsaved. The
+   * list calls it before a new rating, because only the current rating takes a comment (EC-2).
+   */
+  registerFlush?: (flush: () => Promise<boolean>) => () => void
 }) {
   const id = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -84,31 +92,64 @@ export function ResultPanel({
     latest.current = { normalized, base, dirty, editable, conflict, resultId: result.id }
   })
 
-  async function save(value: string, revision: number) {
+  const running = useRef<Promise<SaveOutcome> | null>(null)
+  function save(value: string, revision: number): Promise<SaveOutcome> {
+    const run = send(value, revision).finally(() => {
+      if (running.current === run) running.current = null
+    })
+    running.current = run
+    return run
+  }
+
+  async function send(value: string, revision: number): Promise<SaveOutcome> {
     setSaveState("saving")
     setSaveError(null)
     const answer = await saveComment(result.id, value, revision)
     if (answer.kind === "ok") {
-      setBase({ text: answer.data.comment, revision: answer.data.commentRevision })
+      const stored = { text: answer.data.comment, revision: answer.data.commentRevision }
+      setBase(stored)
+      // At once, so closing the row in the same step does not save the same text again.
+      latest.current = {
+        ...latest.current,
+        base: stored,
+        dirty: latest.current.normalized !== stored.text,
+      }
       setSaveState("saved")
       setFailedText(null)
       onChanged()
-      return
+      return stored
     }
     if (answer.kind === "rejected" && answer.body.code === "stale" && answer.body.current) {
       setConflict(answer.body.current as ResultView)
       setSaveState("idle")
-      return
+      return null
     }
     setSaveState("failed")
     setFailedText(value)
     setSaveError(answer.kind === "failed" ? null : answer.body.error)
+    return null
   }
 
   const saveRef = useRef(save)
   useEffect(() => {
     saveRef.current = save
   })
+
+  async function flush(): Promise<boolean> {
+    const before = running.current ? await running.current : latest.current.base
+    const now = latest.current
+    if (!before || now.conflict) return false
+    if (now.normalized === before.text) return true
+    if (commentProblem(now.normalized)) return false
+    return (await saveRef.current(now.normalized, before.revision)) !== null
+  }
+  const flushRef = useRef(flush)
+  useEffect(() => {
+    flushRef.current = flush
+  })
+  useEffect(() => {
+    if (editable) return registerFlush?.(() => flushRef.current())
+  }, [editable, registerFlush])
 
   // Saves shortly after the last keystroke (AC-5); a failed text is only retried on request.
   useEffect(() => {

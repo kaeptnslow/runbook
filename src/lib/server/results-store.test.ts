@@ -242,6 +242,53 @@ describe("pass open cases (AC-14, AC-15, EC-5)", () => {
   })
 })
 
+describe("rate selected cases (AC-21, AC-22, EC-10)", () => {
+  const seen = (id: number) => {
+    const c = cases.getCase(db, id)!
+    return { id, revision: c.revision, resultId: c.result?.id ?? null }
+  }
+
+  it("rates open and rated cases, keeps the history and leaves equal ones alone", () => {
+    const [open, failed, passed] = [newCase("a"), newCase("b"), newCase("c")]
+    const broken = rate(failed.id, "failed")
+    ok(results.updateComment(db, broken.id, "Broken", 1))
+    const good = rate(passed.id, "passed")
+    ok(results.updateComment(db, good.id, "Fine", 1))
+    const all = [open, failed, passed].map((c) => seen(c.id))
+    expect(ok(results.rateSelectedCases(db, m1, "passed", [...all, all[0]]))).toEqual({
+      rated: [open.id, failed.id],
+      skipped: [passed.id],
+    })
+    const history = ok(results.caseHistory(db, failed.id))
+    expect(history.map((r) => [r.status, r.comment, r.origin])).toEqual([
+      ["passed", "", "bulk"],
+      ["failed", "Broken", "single"],
+    ])
+    expect(cases.getCase(db, passed.id)?.result).toMatchObject({ id: good.id, comment: "Fine" })
+  })
+
+  it("leaves cases alone that were changed, rated, moved or deleted meanwhile", () => {
+    const [edited, rated, moved, deleted, fine] = ["a", "b", "c", "d", "e"].map((t) => newCase(t))
+    const all = [edited, rated, moved, deleted, fine].map((c) => seen(c.id))
+    ok(cases.updateCase(db, edited.id, { title: "a2", expectedRevision: 1 }))
+    rate(rated.id, "skipped")
+    ok(cases.moveCases(db, m1, [moved.id], m2))
+    db.prepare("DELETE FROM test_cases WHERE id = ?").run(deleted.id)
+    expect(ok(results.rateSelectedCases(db, m1, "failed", all))).toEqual({
+      rated: [fine.id],
+      skipped: [edited.id, rated.id, moved.id, deleted.id],
+    })
+    expect(cases.getCase(db, moved.id)?.status).toBe("open")
+  })
+
+  it("is refused in a completed milestone (AC-19)", () => {
+    const c = newCase()
+    const all = [seen(c.id)]
+    ok(store.completeMilestone(db, m1, { open: 1, failed: 0 }))
+    expect(results.rateSelectedCases(db, m1, "failed", all)).toMatchObject({ ok: false, code: "completed" })
+  })
+})
+
 describe("rules from PROJ-3 for rated cases (AC-18)", () => {
   it("reopens a rated case when its instructions change, unless the result is kept", () => {
     const c = newCase()

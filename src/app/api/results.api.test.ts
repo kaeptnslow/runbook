@@ -18,6 +18,7 @@ const undo = await import('./cases/[caseId]/undo/route')
 const comment = await import('./results/[resultId]/route')
 const upload = await import('./results/[resultId]/screenshots/route')
 const shot = await import('./screenshots/[token]/route')
+const rateSelected = await import('./milestones/[milestoneId]/rate-selected/route')
 const passOpen = await import('./milestones/[milestoneId]/pass-open/route')
 
 const HOST = 'runbook.lan:3000'
@@ -114,6 +115,19 @@ describe('API: results', () => {
     expect(foreign.status).toBe(403)
     const big = await upload.POST(raw(png(), 'image/png', { 'content-length': String(11 * 1024 * 1024) }), ctx({ resultId: id }))
     expect(big.status).toBe(413)
+  })
+
+  it('rates selected cases with a checked request and refuses foreign pages (AC-21, AC-19)', async () => {
+    const send = (body: unknown) => rateSelected.POST(req('POST', body), ctx({ milestoneId: String(m1) }))
+    const seen = [{ id: caseId, revision: 1, resultId: null }]
+    expect((await send({ status: 'open', cases: seen })).status).toBe(400)
+    expect((await send({ status: 'failed', cases: [] })).status).toBe(400)
+    const unknown = await rateSelected.POST(req('POST', { status: 'failed', cases: seen }), ctx({ milestoneId: '99999' }))
+    expect(unknown.status).toBe(404)
+    const done = await send({ status: 'failed', cases: seen })
+    expect(await done.json()).toEqual({ rated: [caseId], skipped: [] })
+    store.completeMilestone(db, m1, { open: 0, failed: 1 })
+    expect((await send({ status: 'passed', cases: seen })).status).toBe(409)
   })
 
   it('passes open cases and refuses every write in a completed milestone (AC-14, AC-19)', async () => {

@@ -11,12 +11,12 @@ export const RESULT_LIMITS = {
 export type RatingStatus = Exclude<CaseStatus, "open">
 export const RATING_STATUSES: readonly RatingStatus[] = ["passed", "failed", "skipped"]
 
-/** single: one click · bulk: "Pass open cases" · mcp: PROJ-5 · change: instructions changed */
+/** single: one click · bulk: several cases at once · mcp: PROJ-5 · change: instructions changed */
 export type ResultOrigin = "single" | "bulk" | "mcp" | "change"
 
 export const ORIGIN_LABEL: Record<ResultOrigin, string> = {
   single: "Rated individually",
-  bulk: "Pass open cases",
+  bulk: "Rated together",
   mcp: "MCP",
   change: "Changed since last result",
 }

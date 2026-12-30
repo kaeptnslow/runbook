@@ -18,7 +18,7 @@ export const MCP_LIMITS = {
 /** Names of the origins as the MCP answers show them. */
 export const MCP_ORIGIN: Record<ResultOrigin, string> = {
   single: "manual",
-  bulk: "pass-open-cases",
+  bulk: "rated-together",
   mcp: "mcp",
   change: "instructions-changed",
 }

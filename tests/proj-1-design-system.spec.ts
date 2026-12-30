@@ -92,11 +92,12 @@ test.describe("PROJ-1 design system", () => {
     let stops = 0
     for (let i = 0; i < 200; i++) {
       await page.keyboard.press("Tab")
-      await page.waitForTimeout(200) // let focus transitions finish
-      const info = await page.evaluate(() => {
+      const read = () => page.evaluate(() => {
         const el = document.activeElement as HTMLElement
         const scope = el.closest("[data-theme-scope]") ?? document.documentElement
-        const ring = getComputedStyle(scope).getPropertyValue("--ring").trim().toLowerCase()
+        // The dark navigation has its own ring colour (docs/design-system.md, `sidebar-ring`).
+        const token = el.closest(".bg-sidebar") ? "--sidebar-ring" : "--ring"
+        const ring = getComputedStyle(scope).getPropertyValue(token).trim().toLowerCase()
         const hex = (rgb: string) =>
           "#" + (rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("")
         const style = getComputedStyle(el)
@@ -108,6 +109,12 @@ test.describe("PROJ-1 design system", () => {
           ok: shadowColors.includes(ring) || outline === ring,
         }
       })
+      let info = await read()
+      // Let focus transitions finish; a stop without the ring still fails.
+      for (let wait = 0; wait < 10 && !info.ok && info.tag !== "BODY"; wait++) {
+        await page.waitForTimeout(100)
+        info = await read()
+      }
       if (info.tag === "BODY") break
       if (info.tag === "NEXTJS-PORTAL") continue
       stops++

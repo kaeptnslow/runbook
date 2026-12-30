@@ -108,10 +108,12 @@ describe("rating in the list", () => {
     list([
       item({ title: "A", status: "failed", result: result() }),
       item({ title: "B", status: "passed", result: result({ status: "passed", origin: "bulk" }) }),
+      item({ title: "D", status: "failed", result: result({ origin: "bulk" }) }),
       item({ title: "C", changed: true, result: result({ status: "open", origin: "change" }) }),
     ])
-    expect(screen.getByText("Add a comment so the failure can be fixed")).toBeInTheDocument()
-    expect(screen.getByText(/Passed via Pass open cases/)).toBeInTheDocument()
+    expect(screen.getAllByText("Add a comment so the failure can be fixed")).toHaveLength(2)
+    expect(screen.getByText(/Failed together with others/)).toBeInTheDocument()
+    expect(screen.getByText(/Passed together with others/)).toBeInTheDocument()
     expect(screen.getByText("Changed since last result")).toBeInTheDocument()
   })
 
@@ -137,6 +139,115 @@ describe("rating in the list", () => {
     expect(dialog).toHaveTextContent("Tests (1)")
     expect(dialog).toHaveTextContent("Tasks (1)")
     expect(dialog).not.toHaveTextContent("Broken one")
+  })
+
+  it.each(["passed", "skipped"] as const)("AC-4: %s closes the open row", async (status) => {
+    list([item({ title: "Log in" })])
+    const title = screen.getByRole("button", { name: "Log in" })
+    fireEvent.click(title)
+    expect(title).toHaveAttribute("aria-expanded", "true")
+    fetchMock.mockReturnValueOnce(reply(201, { result: result({ id: 11, status }) }))
+    fireEvent.click(screen.getByRole("button", { name: `Mark "Log in" as ${status}` }))
+    await waitFor(() => expect(title).toHaveAttribute("aria-expanded", "false"))
+  })
+
+  it("AC-4/EC-1: the row stays open when saving fails or the case goes back to Open", async () => {
+    list([item({ title: "Log in", status: "passed", result: result({ status: "passed" }) })])
+    const title = screen.getByRole("button", { name: "Log in" })
+    fireEvent.click(title)
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"))
+    fireEvent.click(screen.getByRole("button", { name: 'Mark "Log in" as skipped' }))
+    await screen.findByRole("alert")
+    expect(title).toHaveAttribute("aria-expanded", "true")
+    fetchMock.mockReturnValueOnce(reply(201, { result: result({ id: 11, status: "open" }) }))
+    fireEvent.click(screen.getByRole("button", { name: 'Mark "Log in" as passed' }))
+    await screen.findByRole("button", { name: "Undo" })
+    expect(title).toHaveAttribute("aria-expanded", "true")
+  })
+
+  it("AC-21/AC-22/EC-10: rates only the ticked cases after confirming", async () => {
+    const a = item({ title: "A" })
+    const b = item({ title: "B", status: "failed", result: result({ id: 7 }), revision: 3 })
+    const c = item({ title: "C", kind: "task", status: "passed", result: result({ id: 8, status: "passed" }) })
+    list([a, b, c, item({ title: "Untouched" })])
+    expect(screen.queryByRole("button", { name: "Pass selected" })).not.toBeInTheDocument()
+    for (const t of ["A", "B", "C"]) fireEvent.click(screen.getByRole("checkbox", { name: `Select “${t}”` }))
+    fireEvent.click(screen.getByRole("button", { name: "Pass selected" }))
+    const dialog = screen.getByRole("dialog")
+    expect(dialog).toHaveTextContent("Pass 2 selected cases?")
+    expect(dialog).toHaveTextContent("1 case already Passed stays as it is.")
+    expect(dialog).toHaveTextContent("Tests (2)")
+    expect(dialog).not.toHaveTextContent("Untouched")
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockReturnValueOnce(reply(200, { rated: [a.id], skipped: [b.id] }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Pass 2 cases" }))
+    expect(await screen.findByText("1 case passed. Left unchanged because it was changed meanwhile: B.")).toBeInTheDocument()
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/milestones/1/rate-selected")
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      status: "passed",
+      cases: [
+        { id: a.id, revision: 1, resultId: null },
+        { id: b.id, revision: 3, resultId: 7 },
+      ],
+    })
+    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("status")).toHaveFocus())
+  })
+
+  it("AC-21: Fail selected sends Failed; it is off when all ticked cases already failed", async () => {
+    const a = item({ title: "A" })
+    list([a, item({ title: "B", status: "failed", result: result() })])
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select “B”" }))
+    expect(screen.getByRole("button", { name: "Fail selected" })).toBeDisabled()
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select “A”" }))
+    fireEvent.click(screen.getByRole("button", { name: "Fail selected" }))
+    fetchMock.mockReturnValueOnce(reply(200, { rated: [a.id], skipped: [] }))
+    fireEvent.click(screen.getByRole("button", { name: "Fail 1 case" }))
+    expect(await screen.findByText("1 case failed.")).toBeInTheDocument()
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).status).toBe("failed")
+  })
+
+  const typeInto = (title: string, text: string) => {
+    fireEvent.click(screen.getByRole("button", { name: title }))
+    fireEvent.change(screen.getByLabelText("Comment"), { target: { value: text } })
+  }
+
+  it("EC-11: a comment typed right before rating is saved first", async () => {
+    const c = item({ title: "Log in", status: "failed", result: result() })
+    list([c])
+    typeInto("Log in", "Broken")
+    fetchMock.mockReturnValueOnce(reply(200, result({ comment: "Broken", commentRevision: 2 })))
+    fetchMock.mockReturnValueOnce(reply(201, { result: result({ id: 11, status: "passed" }) }))
+    fireEvent.click(screen.getByRole("button", { name: 'Mark "Log in" as passed' }))
+    await screen.findByRole("button", { name: "Undo" })
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual(["/api/results/10", `/api/cases/${c.id}/results`])
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ comment: "Broken", expectedRevision: 1 })
+  })
+
+  it("EC-11: an unsaved comment stops the rating, one by one and together", async () => {
+    list([item({ title: "Log in", status: "failed", result: result() })])
+    typeInto("Log in", "Broken")
+    fetchMock.mockRejectedValue(new TypeError("offline"))
+    fireEvent.click(screen.getByRole("button", { name: 'Mark "Log in" as passed' }))
+    expect(await screen.findByText(/the comment is not saved yet/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select “Log in”" }))
+    fireEvent.click(screen.getByRole("button", { name: "Pass selected" }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Comment")).toHaveValue("Broken")
+    expect(fetchMock.mock.calls.every((call) => call[0] === "/api/results/10")).toBe(true)
+  })
+
+  it("AC-23: Select all ticks visible cases only; a filter change drops hidden ones", () => {
+    list([item({ title: "Open one" }), item({ title: "Bad one", status: "failed", result: result() })])
+    fireEvent.click(screen.getByRole("button", { name: /^Open\s*1$/ }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }))
+    expect(screen.getByText("1 selected")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /^Failed\s*1$/ }))
+    expect(screen.queryByText("1 selected")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /^All\s*2$/ }))
+    expect(screen.getByRole("checkbox", { name: "Select “Open one”" })).not.toBeChecked()
   })
 
   it("AC-19: a completed milestone shows no rating buttons and no comment field", () => {
