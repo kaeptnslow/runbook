@@ -113,11 +113,39 @@ test.describe("PROJ-4 results and screenshots", () => {
     await expect(dialog).toContainText("Tasks (1)")
     await dialog.getByRole("button", { name: "Pass 2 cases" }).click()
     await expect(page.getByText("2 cases passed.")).toBeVisible()
-    await expect(page.getByText(/Passed via Pass open cases/).first()).toBeVisible()
+    await expect(page.getByText(/Passed together with others/).first()).toBeVisible()
 
     await page.getByRole("button", { name: /^Failed\s*1$/ }).click()
     await expect(page.getByRole("button", { name: "Test C", exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "Test A", exact: true })).toHaveCount(0)
+  })
+
+  test("AC-4/AC-21/AC-22/AC-23: rows close and ticked cases are rated together", async ({ page, baseURL }) => {
+    const { url } = await setup(page, baseURL!, [{ title: "One" }, { title: "Two" }, { title: "Three" }])
+    await page.goto(url)
+    const title = (name: string) => page.getByRole("button", { name, exact: true })
+    for (const [name, status] of [["One", "passed"], ["Two", "skipped"]]) {
+      await title(name).click()
+      await expect(title(name)).toHaveAttribute("aria-expanded", "true")
+      await page.getByRole("button", { name: `Mark "${name}" as ${status}` }).click()
+      await expect(title(name)).toHaveAttribute("aria-expanded", "false")
+    }
+    await page.getByRole("checkbox", { name: "Select “Two”" }).click()
+    await page.getByRole("checkbox", { name: "Select “Three”" }).click()
+    await page.getByRole("button", { name: "Fail selected" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Fail 2 cases" }).click()
+    await expect(page.getByText("2 cases failed.")).toBeVisible()
+    await expect(page.getByRole("status").filter({ hasText: "2 cases failed." })).toBeFocused()
+    await expect(page.getByText("1 passed, 2 failed, 0 skipped, 0 open")).toBeVisible()
+    await expect(page.getByText("2 selected")).toHaveCount(0)
+
+    await page.getByRole("button", { name: /^Failed\s*2$/ }).click()
+    await page.getByRole("checkbox", { name: "Select all" }).click()
+    await expect(page.getByText("2 selected")).toBeVisible()
+    await page.getByRole("button", { name: /^All\s*3$/ }).click()
+    await expect(page.getByText("2 selected")).toBeVisible()
+    await page.getByRole("button", { name: /^Passed\s*1$/ }).click()
+    await expect(page.getByText("2 selected")).toHaveCount(0)
   })
 
   test("AC-19: a completed milestone shows results read-only", async ({ page, baseURL }) => {

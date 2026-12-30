@@ -1,13 +1,14 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { CheckCheckIcon, CircleAlertIcon, HistoryIcon, PencilIcon, PlusIcon, Undo2Icon, XIcon } from "lucide-react"
 import { CaseRow } from "@/components/case-row"
 import { EmptyState } from "@/components/list-states"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import type { CaseStatus } from "@/lib/case-status"
+import { STATUS_ICON, STATUS_ICON_CLASS } from "@/components/status-badge"
+import { CASE_STATUS_LABEL, type CaseStatus } from "@/lib/case-status"
 import { groupCases, groupSuggestions, type CaseView } from "@/lib/cases.rules"
 import {
   CASE_FILTERS,
@@ -29,7 +30,11 @@ import { count } from "@/features/projects/plural"
 import { rateCase, undoRating } from "@/features/results/api"
 import { HistoryDialog } from "@/features/results/history-dialog"
 import { LocalTime } from "@/features/results/local-time"
-import { PassOpenDialog, type PassOutcome } from "@/features/results/pass-open-dialog"
+import {
+  PassOpenDialog,
+  RateSelectedDialog,
+  type RatingOutcome,
+} from "@/features/results/confirm-rating-dialog"
 import { ResultPanel } from "@/features/results/result-panel"
 import { DeleteCasesDialog, MoveCasesDialog } from "./bulk-dialogs"
 import { CaseDetails } from "./case-details"
@@ -39,11 +44,19 @@ import { CaseDialog, type CaseDialogMode } from "./case-dialog"
 type Override = { status: CaseStatus; result: ResultView | null; changed: boolean; pending: boolean }
 type RowError = { message: string; retry?: CaseStatus }
 
+const COMMENT_UNSAVED = "The status was not changed because the comment is not saved yet."
+
+const SELECTED_RATINGS = [
+  { status: "passed", label: "Pass selected" },
+  { status: "failed", label: "Fail selected" },
+] as const
+
 const NO_PINS: ReadonlySet<number> = new Set()
 
 /**
  * The "Manual" tab: all cases of a milestone on one page, grouped (PROJ-3 AC-7), rated with one
- * click (PROJ-4 AC-1 to AC-4), filtered by status (AC-17), with "Pass open cases" (AC-14) and
+ * click (PROJ-4 AC-1 to AC-4), filtered by status (AC-17), with "Pass open cases" (AC-14),
+ * one status for the ticked cases (AC-21) and
  * add, edit, move and delete from PROJ-3. A completed milestone is read-only (AC-19).
  */
 export function CaseList({
@@ -64,6 +77,7 @@ export function CaseList({
     | { kind: "move" }
     | { kind: "delete" }
     | { kind: "pass" }
+    | { kind: "rate"; status: "passed" | "failed" }
     | { kind: "history"; item: CaseView }
     | null
   >(null)
@@ -76,6 +90,24 @@ export function CaseList({
   const [filter, setFilter] = useState<CaseFilter>("all")
   const [pinned, setPinned] = useState<ReadonlySet<number>>(NO_PINS)
   const [notice, setNotice] = useState<{ text: string; warning: boolean } | null>(null)
+
+  // After rating several cases the button is gone, so the message takes the focus.
+  const noticeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!notice) return
+    // After the closing dialog has handed the focus back.
+    const timer = setTimeout(() => noticeRef.current?.focus(), 50)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  // Open comment fields; typed text is saved before a new rating replaces the current one (EC-2).
+  const flushes = useRef(new Map<number, () => Promise<boolean>>())
+  const registerFlush = useCallback((caseId: number, flush: () => Promise<boolean>) => {
+    flushes.current.set(caseId, flush)
+    return () => {
+      if (flushes.current.get(caseId) === flush) flushes.current.delete(caseId)
+    }
+  }, [])
 
   // Own changes count until the server data shows them or something newer (EC-3).
   const items = useMemo(
@@ -94,9 +126,10 @@ export function CaseList({
   )
   const sections = useMemo(() => groupCases(shown), [shown])
   const groups = useMemo(() => groupSuggestions(cases), [cases])
-  // Cases that vanished after a refresh drop out of the selection.
-  const selected = cases.filter((c) => chosen.has(c.id)).map((c) => c.id)
-  const allSelected = cases.length > 0 && selected.length === cases.length
+  // Only visible cases count as selected (AC-23); vanished ones drop out after a refresh.
+  const selectedCases = shown.filter((c) => chosen.has(c.id))
+  const selected = selectedCases.map((c) => c.id)
+  const allSelected = shown.length > 0 && selected.length === shown.length
   const editable = !completed
   const openCases = items.filter((c) => c.status === "open")
 
@@ -142,6 +175,21 @@ export function CaseList({
       return next
     })
 
+  /** Saves typed comments of these cases; the ones that cannot be saved keep their row and text. */
+  async function commentsSaved(ids: readonly number[]): Promise<boolean> {
+    const open = ids.filter((id) => flushes.current.has(id))
+    if (open.length === 0) return true
+    const saved = await Promise.all(open.map((id) => flushes.current.get(id)!()))
+    open.forEach((id, i) => setRowError(id, saved[i] ? null : { message: COMMENT_UNSAVED }))
+    return saved.every(Boolean)
+  }
+
+  async function openRateSelected(status: "passed" | "failed") {
+    const typing = selected.some((id) => flushes.current.has(id))
+    if (typing && !(await commentsSaved(selected))) return
+    open({ kind: "rate", status })
+  }
+
   const fromResult = (result: ResultView | null): Override => ({
     status: result?.status ?? "open",
     result,
@@ -151,6 +199,7 @@ export function CaseList({
 
   /** Shows the new status at once and saves it; on failure the old status returns (AC-1, EC-1). */
   async function applyStatus(item: CaseView, target: CaseStatus) {
+    if (flushes.current.has(item.id) && !(await commentsSaved([item.id]))) return
     setRowError(item.id, null)
     setUndo(null)
     setNotice(null)
@@ -172,6 +221,8 @@ export function CaseList({
     if (target === "failed") {
       setRowOpen(item.id, true)
       setFocus((f) => ({ caseId: item.id, signal: f.signal + 1 }))
+    } else if (target !== "open") {
+      setRowOpen(item.id, false)
     }
     router.refresh()
   }
@@ -184,6 +235,7 @@ export function CaseList({
   async function runUndo() {
     if (!undo) return
     const { caseId, resultId } = undo
+    if (flushes.current.has(caseId) && !(await commentsSaved([caseId]))) return
     setUndo(null)
     setRowError(caseId, null)
     const answer = await undoRating(caseId, resultId)
@@ -195,14 +247,19 @@ export function CaseList({
   function chooseFilter(next: CaseFilter) {
     setFilter(next)
     // Cases that match now stay visible until the filter is chosen again (EC-6).
-    setPinned(new Set(items.filter((c) => matchesFilter(c.status, next)).map((c) => c.id)))
+    const matching = new Set(items.filter((c) => matchesFilter(c.status, next)).map((c) => c.id))
+    setPinned(matching)
+    // Hidden cases lose their tick, so nothing unseen gets rated, moved or deleted (AC-23).
+    setChosen((current) => new Set([...current].filter((id) => matching.has(id))))
   }
 
-  function passed(outcome: PassOutcome) {
+  function ratedTogether(outcome: RatingOutcome, clearSelection: boolean) {
     setDialog(null)
+    if (clearSelection) setChosen(new Set())
+    if (outcome.status === "passed") outcome.rated.forEach((id) => setRowOpen(id, false))
     setUndo(null)
     const text =
-      `${count(outcome.passed, "case")} passed.` +
+      `${count(outcome.rated.length, "case")} ${outcome.status}.` +
       (outcome.skipped.length > 0
         ? ` Left unchanged because ${outcome.skipped.length === 1 ? "it was" : "they were"} changed meanwhile: ${outcome.skipped.join(", ")}.`
         : "")
@@ -241,9 +298,10 @@ export function CaseList({
               <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
                 <Checkbox
                   checked={allSelected}
+                  disabled={shown.length === 0}
                   indeterminate={selected.length > 0 && !allSelected}
                   onCheckedChange={(on) =>
-                    setChosen(on ? new Set(cases.map((c) => c.id)) : new Set())
+                    setChosen(on ? new Set(shown.map((c) => c.id)) : new Set())
                   }
                 />
                 Select all
@@ -253,6 +311,20 @@ export function CaseList({
                   <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
                     {selected.length} selected
                   </span>
+                  {SELECTED_RATINGS.map(({ status, label }) => {
+                    const Icon = STATUS_ICON[status]
+                    return (
+                      <Button
+                        key={status}
+                        variant="outline"
+                        disabled={selectedCases.every((c) => c.status === status)}
+                        onClick={() => void openRateSelected(status)}
+                      >
+                        <Icon aria-hidden="true" className={STATUS_ICON_CLASS[status]} />
+                        {label}
+                      </Button>
+                    )
+                  })}
                   <Button variant="outline" onClick={() => open({ kind: "move" })}>
                     Move
                   </Button>
@@ -284,8 +356,10 @@ export function CaseList({
           </div>
           {notice && (
             <div
+              ref={noticeRef}
+              tabIndex={-1}
               role="status"
-              className="flex items-start justify-between gap-2 rounded-md border border-border bg-card p-3 text-sm"
+              className="focus-ring flex items-start justify-between gap-2 rounded-md border border-border bg-card p-3 text-sm"
             >
               <p className={notice.warning ? "text-skipped" : undefined}>{notice.text}</p>
               <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setNotice(null)}>
@@ -372,6 +446,7 @@ export function CaseList({
                                     editable={editable}
                                     focusSignal={focus.caseId === item.id ? focus.signal : 0}
                                     onChanged={() => router.refresh()}
+                                    registerFlush={(flush) => registerFlush(item.id, flush)}
                                   />
                                 </div>
                               )}
@@ -452,7 +527,18 @@ export function CaseList({
           openCases={openCases}
           open
           onOpenChange={(next) => !next && close()}
-          onDone={passed}
+          onDone={(outcome) => ratedTogether(outcome, false)}
+        />
+      )}
+      {dialog?.kind === "rate" && (
+        <RateSelectedDialog
+          key={`rate-${opening}`}
+          milestoneId={milestoneId}
+          status={dialog.status}
+          selectedCases={selectedCases}
+          open
+          onOpenChange={(next) => !next && close()}
+          onDone={(outcome) => ratedTogether(outcome, true)}
         />
       )}
       {dialog?.kind === "history" && (
@@ -470,7 +556,7 @@ export function CaseList({
   )
 }
 
-/** "Changed since last result", "Pass open cases" with date, or the hint for a failed case. */
+/** "Changed since last result", rated together with date, or the hint for a failed case. */
 function RowHints({ item }: { item: CaseView }) {
   const result = item.result
   if (item.changed) {
@@ -493,15 +579,18 @@ function RowHints({ item }: { item: CaseView }) {
       </span>
     )
   }
-  if (result?.status === "passed" && result.origin === "bulk") {
-    return (
-      <span className="text-xs text-muted-foreground">
-        Passed via Pass open cases · <LocalTime iso={result.createdAt} dateOnly />
-      </span>
-    )
-  }
-  if (result?.status === "failed" && result.comment.trim() === "") {
-    return <span className="text-xs text-failed">{FAILED_COMMENT_HINT}</span>
-  }
-  return null
+  const needsComment = result?.status === "failed" && result.comment.trim() === ""
+  const together = result && result.status !== "open" && result.origin === "bulk"
+  if (!needsComment && !together) return null
+  return (
+    <span className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+      {needsComment && <span className="text-failed">{FAILED_COMMENT_HINT}</span>}
+      {together && (
+        <span>
+          {CASE_STATUS_LABEL[result.status]} together with others ·{" "}
+          <LocalTime iso={result.createdAt} dateOnly />
+        </span>
+      )}
+    </span>
+  )
 }

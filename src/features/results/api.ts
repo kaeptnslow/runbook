@@ -16,10 +16,20 @@ export const saveComment = (resultId: number, comment: string, expectedRevision:
 export const deleteScreenshot = (token: string) =>
   sendJson<{ deleted: true }>("DELETE", `/api/screenshots/${token}`, {})
 
-export const passOpenCases = (
+export type SeenCase = { id: number; revision: number; resultId: number | null }
+
+export const rateSelectedCases = (
   milestoneId: number,
-  cases: { id: number; revision: number; resultId: number | null }[],
+  status: "passed" | "failed",
+  cases: SeenCase[],
 ) =>
+  sendJson<{ rated: number[]; skipped: number[] }>(
+    "POST",
+    `/api/milestones/${milestoneId}/rate-selected`,
+    { status, cases },
+  )
+
+export const passOpenCases = (milestoneId: number, cases: SeenCase[]) =>
   sendJson<{ passed: number[]; skipped: number[] }>(
     "POST",
     `/api/milestones/${milestoneId}/pass-open`,

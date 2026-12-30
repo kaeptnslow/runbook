@@ -67,3 +67,15 @@ Geprüft wurde in einem frischen Kontext, der den Bau nicht kannte, gegen den Pr
 ![Aufgeklappter Fall mit Kommentar und Bild](https://github.com/kaeptnslow/runbook/blob/factory-assets/screenshots/issue-6/1798116279-proj-4-expanded-1280.png?raw=true)
 ![Verlauf eines Falls](https://github.com/kaeptnslow/runbook/blob/factory-assets/screenshots/issue-6/1798116281-proj-4-history-1280.png?raw=true)
 ![Rückfrage Pass open cases](https://github.com/kaeptnslow/runbook/blob/factory-assets/screenshots/issue-6/1798116282-proj-4-pass-1280.png?raw=true)
+
+## Nachtrag 2026-12-30: Zuklappen und Auswahl bewerten
+Geprüft in einem frischen Kontext gegen den Produktionsbuild (Chromium, 1280 px und 375 px, zwei Fenster, Schnittstelle direkt).
+- ✅ AC-4 (geändert): Passed und Skipped klappen zu, Failed klappt auf, Zurücksetzen auf „Open“ ändert nichts.
+- ✅ AC-21, AC-22, AC-23, EC-10: Rückfrage, nur angehakte und sichtbare Fälle, Verlauf bleibt, zwischenzeitlich geänderte Fälle werden genannt.
+- ✅ EC-11: Kommentar direkt vor dem Bewerten bleibt erhalten; ohne Verbindung bleibt der Status unverändert und der Text stehen (nach Behebung von B-4 im Hauptkontext geprüft).
+- ✅ Regression: AC-1 bis AC-3, AC-14, AC-15, AC-19, EC-1, EC-5, EC-6, „Move“ und „Delete“ aus PROJ-3.
+- **B-4 (Medium, behoben):** Ein noch nicht gespeicherter Kommentar ging beim erneuten Bewerten ohne Meldung verloren. · Er wird jetzt zuerst gespeichert, sonst wird nicht bewertet (EC-11).
+- **B-5 (Low, behoben):** Nach dem gemeinsamen Bewerten ging der Tastaturfokus verloren. · Er liegt jetzt auf der Meldung. Bei „Move“ und „Delete“ besteht das ältere Verhalten weiter (offen, Low).
+- **B-6 (Low, behoben):** Gemeinsam auf Failed gesetzte Fälle waren in der Zeile erst nach einem Kommentar erkennbar.
+- Automatisierte Tests: 423 Unit-/Integrationstests und 31 E2E-Tests (Chromium) grün. Der Fokustest aus PROJ-1 kennt jetzt die eigene Rahmenfarbe der Navigation (`sidebar-ring`).
+- Nicht geprüft: Safari und Firefox, echte Mobilgeräte, Screenreader.

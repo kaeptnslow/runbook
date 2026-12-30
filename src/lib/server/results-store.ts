@@ -334,41 +334,70 @@ export function caseHistory(db: Database, caseId: number): Result<ResultView[]> 
   return { ok: true, value: toResults(db, rows) }
 }
 
+/** A case as the confirmation showed it: its revision and its newest result. */
+export type SeenCase = { id: number; revision: number; resultId: number | null }
+
 /**
- * Sets the open cases the confirmation showed to "Passed" in one unit (AC-14). A case that was
- * rated, edited, moved or deleted since stays as it is and is reported back (EC-5); cases added
- * meanwhile were not shown and stay open.
+ * Gives the confirmed cases one status in a single transaction. Cases that were changed, rated,
+ * moved or deleted since the confirmation opened, or that `accepts` refuses, stay as they are.
  */
-export function passOpenCases(
+function rateSeenCases(
   db: Database,
   milestoneId: number,
-  cases: readonly { id: number; revision: number; resultId: number | null }[],
-): Result<{ passed: number[]; skipped: number[] }> {
+  status: CaseStatus,
+  cases: readonly SeenCase[],
+  accepts: (current: CaseStatus) => boolean,
+): Result<{ rated: number[]; skipped: number[] }> {
   return transaction(db, () => {
     const writable = requireWritableMilestone(db, milestoneId)
     if (!writable.ok) return writable
     const getCase = db.prepare("SELECT milestone_id, revision FROM test_cases WHERE id = ?")
-    const passed: number[] = []
+    const seen = new Set<number>()
+    const rated: number[] = []
     const skipped: number[] = []
     for (const item of cases) {
-      if (passed.includes(item.id) || skipped.includes(item.id)) continue
+      if (seen.has(item.id)) continue
+      seen.add(item.id)
       const row = getCase.get(item.id) as { milestone_id: number; revision: number } | undefined
       const latest = row ? latestRow(db, item.id) : undefined
       const unchanged =
         row &&
         row.milestone_id === milestoneId &&
         row.revision === item.revision &&
-        (latest?.id ?? null) === item.resultId &&
-        (!latest || latest.status === "open")
-      if (!unchanged) {
+        (latest?.id ?? null) === item.resultId
+      if (!unchanged || !accepts(latest?.status ?? "open")) {
         skipped.push(item.id)
         continue
       }
-      insertResult(db, item.id, { status: "passed", origin: "bulk" })
-      passed.push(item.id)
+      insertResult(db, item.id, { status, origin: "bulk" })
+      rated.push(item.id)
     }
-    return { ok: true, value: { passed, skipped } }
+    return { ok: true, value: { rated, skipped } }
   })
+}
+
+/** "Pass open cases": only cases that are still open become "Passed" (AC-14, EC-5). */
+export function passOpenCases(
+  db: Database,
+  milestoneId: number,
+  cases: readonly SeenCase[],
+): Result<{ passed: number[]; skipped: number[] }> {
+  const outcome = rateSeenCases(db, milestoneId, "passed", cases, (current) => current === "open")
+  if (!outcome.ok) return outcome
+  return { ok: true, value: { passed: outcome.value.rated, skipped: outcome.value.skipped } }
+}
+
+/**
+ * "Pass selected" and "Fail selected" (AC-21, EC-10): earlier ratings stay in the history; a case
+ * that already has the status keeps its comment and images (AC-22).
+ */
+export function rateSelectedCases(
+  db: Database,
+  milestoneId: number,
+  status: "passed" | "failed",
+  cases: readonly SeenCase[],
+): Result<{ rated: number[]; skipped: number[] }> {
+  return rateSeenCases(db, milestoneId, status, cases, (current) => current !== status)
 }
 
 /**

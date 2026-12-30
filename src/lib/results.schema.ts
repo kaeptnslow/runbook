@@ -29,9 +29,9 @@ export const commentSchema = z.object({
   expectedRevision: positiveId,
 })
 
-/** Cases as the confirmation showed them; changed ones stay untouched (AC-14, EC-5). */
-export const passOpenSchema = z.object({
-  cases: z
+/** Cases as the confirmation showed them; changed ones stay untouched (EC-5, EC-10). */
+const seenCases = (none: string) =>
+  z
     .array(
       z.object({
         id: positiveId,
@@ -39,6 +39,13 @@ export const passOpenSchema = z.object({
         resultId: positiveId.nullable(),
       }),
     )
-    .min(1, "There are no open cases")
-    .max(5000, "Too many cases at once"),
+    .min(1, none)
+    .max(5000, "Too many cases at once")
+
+export const passOpenSchema = z.object({ cases: seenCases("There are no open cases") })
+
+/** One status for the selected cases (AC-21). */
+export const rateSelectedSchema = z.object({
+  status: z.enum(["passed", "failed"], { error: "Choose Passed or Failed" }),
+  cases: seenCases("Select at least one case"),
 })
